@@ -7,7 +7,7 @@ Write-Host "===================================================" -ForegroundColo
 
 $csproj = [xml](Get-Content "AmurkaLauncher\AmurkaLauncher.csproj")
 $appVersion = $csproj.Project.PropertyGroup.Version
-if ([string]::IsNullOrWhiteSpace($appVersion)) { $appVersion = "3.1.0" }
+if ([string]::IsNullOrWhiteSpace($appVersion)) { $appVersion = "3.1.1" }
 Write-Host "1. Build version: v$appVersion" -ForegroundColor Yellow
 
 Write-Host ""

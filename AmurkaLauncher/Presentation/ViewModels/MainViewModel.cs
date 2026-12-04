@@ -199,9 +199,66 @@ public sealed partial class MainViewModel : ViewModelBase
             return;
         }
 
+        IsBusy = true;
         try
         {
-            StatusText = $"Запуск SCUM через Steam ({LaunchMode.ToKey().ToUpperInvariant()})...";
+            if (!_gameLauncherService.IsSteamRunning())
+            {
+                if (_gameLauncherService.CanStartSteam(Settings.CurrentGamePath))
+                {
+                    bool startSteamNow = ConfirmationRequested?.Invoke(
+                        "Внимание: клиент Steam сейчас не запущен!\n\nДля корректного запуска SCUM клиент Steam должен быть запущен в фоне.\n\nЗапустить Steam сейчас и затем войти в игру?",
+                        "Требуется запуск Steam") ?? false;
+
+                    if (!startSteamNow)
+                    {
+                        StatusText = "Запустите Steam перед стартом игры";
+                        IsStatusOk = false;
+                        return;
+                    }
+
+                    StatusText = "Ожидание запуска и входа в Steam...";
+                    IsStatusOk = true;
+
+                    var steamBootResult = await _gameLauncherService.EnsureSteamStartedAsync(Settings.CurrentGamePath);
+                    if (steamBootResult.IsFailure)
+                    {
+                        MessageDialogRequested?.Invoke(
+                            steamBootResult.Error ?? "Не удалось дождаться запуска Steam. Откройте Steam вручную и повторите попытку.",
+                            "Требуется запуск Steam");
+                        StatusText = "Ожидается запуск Steam";
+                        IsStatusOk = false;
+                        return;
+                    }
+                }
+                else
+                {
+                    MessageDialogRequested?.Invoke(
+                        "Внимание: клиент Steam не запущен или не найден!\n\nПожалуйста, запустите Steam, войдите в аккаунт и нажмите «ЗАПУСТИТЬ ИГРУ» ещё раз.",
+                        "Требуется запуск Steam");
+                    StatusText = "Запустите Steam перед стартом игры";
+                    IsStatusOk = false;
+                    return;
+                }
+            }
+            else if (!_gameLauncherService.IsSteamReady())
+            {
+                StatusText = "Ожидание авторизации и подключения Steam...";
+                IsStatusOk = true;
+
+                var steamReadyResult = await _gameLauncherService.EnsureSteamStartedAsync(Settings.CurrentGamePath);
+                if (steamReadyResult.IsFailure)
+                {
+                    MessageDialogRequested?.Invoke(
+                        steamReadyResult.Error ?? "Steam ещё не завершил вход в аккаунт. Дождитесь загрузки Steam и повторите попытку.",
+                        "Ожидание Steam");
+                    StatusText = "Ожидается вход в Steam";
+                    IsStatusOk = false;
+                    return;
+                }
+            }
+
+            StatusText = $"Запуск SCUM ({LaunchMode.ToKey().ToUpperInvariant()})...";
             IsStatusOk = true;
 
             // Фоновый пинг верификации
@@ -211,10 +268,10 @@ public sealed partial class MainViewModel : ViewModelBase
                 catch (Exception pingEx) { _logger?.LogDebug(pingEx, "Ошибка фонового пинга верификации при запуске SCUM."); }
             });
 
-            var result = _gameLauncherService.LaunchGame(Settings.CurrentGamePath, LaunchMode);
+            var result = await _gameLauncherService.LaunchGameAsync(Settings.CurrentGamePath, LaunchMode);
             if (result.IsSuccess)
             {
-                ShowToast("SCUM запускается через Steam!");
+                ShowToast("SCUM запущен!");
                 GameLaunchedSuccessfully?.Invoke();
 
                 // Оптимизация памяти лаунчера: сброс неиспользуемого рабочего набора для освобождения ОЗУ игре SCUM
@@ -236,6 +293,10 @@ public sealed partial class MainViewModel : ViewModelBase
             ShowToast($"Ошибка запуска: {ex.Message}", true);
             StatusText = "Ошибка запуска";
             IsStatusOk = false;
+        }
+        finally
+        {
+            IsBusy = false;
         }
     }
 

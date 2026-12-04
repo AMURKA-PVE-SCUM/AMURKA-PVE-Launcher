@@ -18,6 +18,6 @@ public static class AppConstants
         var assembly = Assembly.GetEntryAssembly() ?? Assembly.GetExecutingAssembly();
         return assembly.GetName().Version is { } v
             ? $"{v.Major}.{v.Minor}.{v.Build}"
-            : "3.1.0";
+            : "3.1.1";
     }
 }

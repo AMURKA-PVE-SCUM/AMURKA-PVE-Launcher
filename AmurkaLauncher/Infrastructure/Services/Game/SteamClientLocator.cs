@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.IO;
+using Amurka.Shared.Platform;
 using AmurkaLauncher.Core.Domain.ValueObjects;
 using AmurkaLauncher.Infrastructure.Abstractions;
 using Microsoft.Extensions.Logging;
@@ -60,6 +61,40 @@ public sealed class SteamClientLocator(ILogger<SteamClientLocator>? logger = nul
         }
 
         return false;
+    }
+
+    public bool IsSteamRunning() => ProcessManagerHelper.IsAnyProcessRunning("steam");
+
+    public bool IsSteamReady()
+    {
+        try
+        {
+            using RegistryKey? key = Registry.CurrentUser.OpenSubKey(@"Software\Valve\Steam\ActiveProcess");
+            if (key is null)
+                return false;
+
+            int pid = key.GetValue("pid") is int p ? p : 0;
+            int activeUser = key.GetValue("ActiveUser") is int u ? u : 0;
+            if (pid <= 0 || activeUser == 0)
+                return false;
+
+            // Сверяем PID из реестра с реально живым процессом steam.exe,
+            // чтобы не сработать на устаревшей записи ActiveProcess от прошлого запуска.
+            Process[] steamProcesses = Process.GetProcessesByName("steam");
+            try
+            {
+                return steamProcesses.Any(proc => proc.Id == pid && !proc.HasExited);
+            }
+            finally
+            {
+                foreach (Process proc in steamProcesses) proc.Dispose();
+            }
+        }
+        catch (Exception ex) when (ex is System.Security.SecurityException or UnauthorizedAccessException or IOException)
+        {
+            logger?.LogDebug(ex, "Ошибка проверки готовности процесса Steam.");
+            return false;
+        }
     }
 
     public static string? ExtractExecutableFromCommand(string? command)

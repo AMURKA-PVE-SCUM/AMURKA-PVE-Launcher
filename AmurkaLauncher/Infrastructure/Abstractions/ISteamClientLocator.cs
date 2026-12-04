@@ -9,4 +9,6 @@ public interface ISteamClientLocator
 {
     string? FindSteamExecutable(GamePath? gamePath = null);
     bool IsSteamUriRegistered();
+    bool IsSteamRunning();
+    bool IsSteamReady();
 }
