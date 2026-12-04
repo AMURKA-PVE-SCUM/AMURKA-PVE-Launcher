@@ -255,7 +255,12 @@ public sealed class ModSyncEngineTests
         var svc = new ModManagerService(client);
         var mods = await svc.FetchAvailableModsAsync();
         Assert.NotEmpty(mods);
-        Assert.Equal(59, mods.Count);
+        Assert.All(mods, m =>
+        {
+            Assert.False(string.IsNullOrWhiteSpace(m.Name));
+            Assert.False(string.IsNullOrWhiteSpace(m.Sha));
+            Assert.True(m.Size >= 0);
+        });
         Assert.Contains("downloader.disk.yandex.ru", mods[0].DownloadUrl, StringComparison.Ordinal);
     }
 }

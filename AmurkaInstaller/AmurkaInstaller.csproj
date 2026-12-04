@@ -6,9 +6,9 @@
     <UseWPF>true</UseWPF>
     <AssemblyName>AmurkaInstaller</AssemblyName>
     <RootNamespace>AmurkaInstaller</RootNamespace>
-    <Version>3.0.0</Version>
-    <FileVersion>3.0.0.0</FileVersion>
-    <ProductVersion>3.0.0.0</ProductVersion>
+    <Version>3.1.0</Version>
+    <FileVersion>3.1.0.0</FileVersion>
+    <ProductVersion>3.1.0.0</ProductVersion>
     <Company>AMURKA PVE</Company>
     <Product>AMURKA PVE Launcher Installer</Product>
     <Description>Брендированный модуль установки AMURKA PVE Launcher</Description>

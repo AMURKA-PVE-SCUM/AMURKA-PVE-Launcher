@@ -7,7 +7,7 @@
     <ApplicationIcon>Resources\icon.ico</ApplicationIcon>
     <AssemblyName>AMURKA PVE Launcher</AssemblyName>
     <RootNamespace>AmurkaLauncher</RootNamespace>
-    <Version>3.0.0</Version>
+    <Version>3.1.0</Version>
     <Authors>DOMO</Authors>
     <Company>AMURKA PVE</Company>
     <Product>AMURKA PVE Launcher</Product>

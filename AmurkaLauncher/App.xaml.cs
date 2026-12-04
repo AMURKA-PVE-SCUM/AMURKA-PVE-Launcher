@@ -283,6 +283,7 @@ public partial class App : Application
         services.AddSingleton<IInstalledStateRepository>(sp => sp.GetRequiredService<ModManagerService>());
 
         // Game Launch Strategies
+        services.AddSingleton<ISteamClientLocator, SteamClientLocator>();
         services.AddSingleton<ILaunchStrategy, Dx11LaunchStrategy>();
         services.AddSingleton<ILaunchStrategy, Dx12LaunchStrategy>();
         services.AddSingleton<ILaunchStrategy, VulkanLaunchStrategy>();

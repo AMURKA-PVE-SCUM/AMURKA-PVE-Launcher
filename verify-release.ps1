@@ -2,7 +2,7 @@
 Set-Location $PSScriptRoot
 
 Write-Host "=====================================================" -ForegroundColor Cyan
-Write-Host "  AMURKA PVE: Автоматическая верификация релиза v3.0.0" -ForegroundColor Cyan
+Write-Host "  AMURKA PVE: Автоматическая верификация релиза v3.1.0" -ForegroundColor Cyan
 Write-Host "=====================================================" -ForegroundColor Cyan
 
 $distDir = Join-Path $PSScriptRoot "dist"
@@ -14,7 +14,7 @@ if (-not (Test-Path $launcherJsonPath)) {
 }
 
 $manifest = Get-Content $launcherJsonPath -Raw | ConvertFrom-Json
-$expectedVersion = "3.0.0"
+$expectedVersion = "3.1.0"
 
 if ($manifest.version -ne $expectedVersion) {
     Write-Host "[FAIL] Версия в манифесте: $($manifest.version) (ожидалась: $expectedVersion)" -ForegroundColor Red
@@ -72,5 +72,5 @@ finally {
 
 Write-Host ""
 Write-Host "=====================================================" -ForegroundColor Green
-Write-Host "  РЕЛИЗ v3.0.0 ПОЛНОСТЬЮ ВЕРИФИЦИРОВАН И ГОТОВ К РАЗДАЧЕ!" -ForegroundColor Green
+Write-Host "  РЕЛИЗ v3.1.0 ПОЛНОСТЬЮ ВЕРИФИЦИРОВАН И ГОТОВ К РАЗДАЧЕ!" -ForegroundColor Green
 Write-Host "=====================================================" -ForegroundColor Green

@@ -201,7 +201,7 @@ public sealed partial class MainViewModel : ViewModelBase
 
         try
         {
-            StatusText = $"Запуск SCUM ({LaunchMode.ToKey().ToUpperInvariant()})...";
+            StatusText = $"Запуск SCUM через Steam ({LaunchMode.ToKey().ToUpperInvariant()})...";
             IsStatusOk = true;
 
             // Фоновый пинг верификации
@@ -214,7 +214,7 @@ public sealed partial class MainViewModel : ViewModelBase
             var result = _gameLauncherService.LaunchGame(Settings.CurrentGamePath, LaunchMode);
             if (result.IsSuccess)
             {
-                ShowToast("SCUM запущен!");
+                ShowToast("SCUM запускается через Steam!");
                 GameLaunchedSuccessfully?.Invoke();
 
                 // Оптимизация памяти лаунчера: сброс неиспользуемого рабочего набора для освобождения ОЗУ игре SCUM
