@@ -10,6 +10,9 @@ public sealed class LauncherConfig
     [JsonPropertyName("modsPath")]
     public string ModsPath { get; set; } = string.Empty;
 
+    [JsonPropertyName("modStoragePath")]
+    public string ModStoragePath { get; set; } = string.Empty;
+
     [JsonPropertyName("launchMode")]
     public string LaunchMode { get; set; } = "dx11";
 

@@ -1,8 +1,9 @@
-using CommunityToolkit.Mvvm.ComponentModel;
-using CommunityToolkit.Mvvm.Input;
+using System.IO;
+using Amurka.Shared.Core.Formatting;
 using AmurkaLauncher.Infrastructure.Abstractions;
 using AmurkaLauncher.Models;
-using System.IO;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 
 namespace AmurkaLauncher.Presentation.ViewModels;
 
@@ -18,7 +19,7 @@ public sealed partial class UpdateModalViewModel(IUpdateService updateService) :
     private string _updateVersion = string.Empty;
 
     [ObservableProperty]
-    private string _updateDescription = "Нажмите «Скачать», чтобы получить новую версию";
+    private string _updateDescription = "Нажмите «Обновить», чтобы загрузить новую версию лаунчера.";
 
     [ObservableProperty]
     private double _updateProgressPercent;
@@ -28,13 +29,44 @@ public sealed partial class UpdateModalViewModel(IUpdateService updateService) :
 
     private UpdateInfo? _currentUpdate;
     private string? _downloadedInstallerPath;
+    private string? _dismissedVersion;
+
+    public bool IsDismissedForVersion(string version) =>
+        !string.IsNullOrWhiteSpace(_dismissedVersion) &&
+        string.Equals(_dismissedVersion, version, StringComparison.OrdinalIgnoreCase);
 
     public event Action<string, bool>? ToastRequested;
 
-    public void SetAvailableUpdate(UpdateInfo update)
+    public bool SetAvailableUpdate(UpdateInfo update, bool forceShow = false)
     {
+        bool isNewVersion = _currentUpdate == null ||
+                            !string.Equals(_currentUpdate.Version, update.Version, StringComparison.OrdinalIgnoreCase);
+
         _currentUpdate = update;
         UpdateVersion = update.Version;
+        if (!string.IsNullOrWhiteSpace(update.Changelog))
+        {
+            UpdateDescription = update.Changelog;
+        }
+
+        if (forceShow)
+        {
+            _dismissedVersion = null;
+        }
+
+        if (!IsDismissedForVersion(update.Version))
+        {
+            IsVisible = true;
+            return isNewVersion || forceShow;
+        }
+
+        return false;
+    }
+
+    public void ForceShowPendingUpdate()
+    {
+        if (_currentUpdate == null) return;
+        _dismissedVersion = null;
         IsVisible = true;
     }
 
@@ -59,11 +91,11 @@ public sealed partial class UpdateModalViewModel(IUpdateService updateService) :
                     RunOnUi(() =>
                     {
                         UpdateProgressPercent = percent;
-                        UpdateProgressLabel = $"{percent}% ({FormatBytes(downloaded)} / {FormatBytes(total)})";
+                        UpdateProgressLabel = $"{percent}% ({RussianTextFormatter.FormatBytes(downloaded)} / {RussianTextFormatter.FormatBytes(total)})";
                     });
                 });
 
-            UpdateDescription = "Загрузка завершена! Запуск установщика...";
+            UpdateDescription = "Загрузка завершена. Запуск установщика...";
             await Task.Delay(400);
             if (!string.IsNullOrEmpty(_downloadedInstallerPath))
             {
@@ -73,8 +105,8 @@ public sealed partial class UpdateModalViewModel(IUpdateService updateService) :
         }
         catch (Exception ex)
         {
-            ToastRequested?.Invoke($"Ошибка скачивания обновления: {ex.Message}", true);
-            UpdateDescription = "Ошибка скачивания. Повторите попытку.";
+            ToastRequested?.Invoke($"Ошибка загрузки обновления: {ex.Message}", true);
+            UpdateDescription = "Ошибка загрузки обновления. Повторите попытку.";
         }
         finally
         {
@@ -85,20 +117,10 @@ public sealed partial class UpdateModalViewModel(IUpdateService updateService) :
     [RelayCommand]
     public void Dismiss()
     {
-        IsVisible = false;
-    }
-
-    private static string FormatBytes(long bytes)
-    {
-        if (bytes <= 0) return "0 B";
-        string[] units = ["B", "KB", "MB", "GB"];
-        double size = bytes;
-        int i = 0;
-        while (size >= 1024 && i < units.Length - 1)
+        if (!string.IsNullOrWhiteSpace(UpdateVersion))
         {
-            size /= 1024;
-            i++;
+            _dismissedVersion = UpdateVersion;
         }
-        return $"{size:0.##} {units[i]}";
+        IsVisible = false;
     }
 }

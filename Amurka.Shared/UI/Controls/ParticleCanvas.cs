@@ -23,7 +23,7 @@ public sealed class ParticleCanvas : FrameworkElement
     protected override Visual GetVisualChild(int index) => _children[index];
 
     private static readonly int HardwareTier = RenderCapability.Tier >> 16;
-    private static readonly int ParticleCount = HardwareTier == 0 ? 16 : (HardwareTier == 1 ? 25 : 30);
+    private static readonly int ParticleCount = HardwareTier == 0 ? 22 : (HardwareTier == 1 ? 34 : 44);
     private readonly Particle[] _particles = new Particle[ParticleCount];
     private bool _isInitialized;
     private bool _isHooked;
@@ -31,7 +31,7 @@ public sealed class ParticleCanvas : FrameworkElement
     private long _lastFrameTimestamp;
 
     private static readonly long ActiveIntervalTicks = (long)(Stopwatch.Frequency * 0.0166); // ~60 FPS
-    private static readonly long InactiveIntervalTicks = (long)(Stopwatch.Frequency * 0.050); // 20 FPS при неактивном окне (энергосбережение)
+    private static readonly long InactiveIntervalTicks = (long)(Stopwatch.Frequency * 0.045); // ~22 FPS при неактивном окне
 
     private static readonly SolidColorBrush[] CachedBrushes = CreateBrushCache();
 
@@ -40,7 +40,7 @@ public sealed class ParticleCanvas : FrameworkElement
         var brushes = new SolidColorBrush[256];
         for (int i = 0; i < 256; i++)
         {
-            // Точный цвет --green: #00C878 (RGB: 0, 200, 120) с сайта amurkapve.ru
+            // Фирменный изумрудный #00C878 (amurkapve.ru)
             var brush = new SolidColorBrush(Color.FromArgb((byte)i, 0, 200, 120));
             brush.Freeze();
             brushes[i] = brush;
@@ -53,8 +53,11 @@ public sealed class ParticleCanvas : FrameworkElement
     public ParticleCanvas()
     {
         _children = new VisualCollection(this) { _particleVisual };
+        HorizontalAlignment = HorizontalAlignment.Stretch;
+        VerticalAlignment = VerticalAlignment.Stretch;
         Loaded += OnLoaded;
         Unloaded += OnUnloaded;
+        SizeChanged += OnSizeChanged;
         IsVisibleChanged += OnIsVisibleChanged;
     }
 
@@ -67,9 +70,12 @@ public sealed class ParticleCanvas : FrameworkElement
             _parentWindow.Activated += OnWindowActivated;
             _parentWindow.Deactivated += OnWindowDeactivated;
             _parentWindow.IsVisibleChanged += OnParentWindowIsVisibleChanged;
+            _parentWindow.ContentRendered += OnParentWindowContentRendered;
             _isWindowActive = _parentWindow.IsActive;
         }
+
         UpdateRenderingSubscription();
+        RenderFrameNow();
     }
 
     private void OnUnloaded(object sender, RoutedEventArgs e)
@@ -80,21 +86,40 @@ public sealed class ParticleCanvas : FrameworkElement
             _parentWindow.Activated -= OnWindowActivated;
             _parentWindow.Deactivated -= OnWindowDeactivated;
             _parentWindow.IsVisibleChanged -= OnParentWindowIsVisibleChanged;
+            _parentWindow.ContentRendered -= OnParentWindowContentRendered;
             _parentWindow = null;
         }
         UnhookRendering();
     }
 
+    private void OnSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (e.NewSize.Width > 0 && e.NewSize.Height > 0 && !_isInitialized)
+        {
+            InitParticles(e.NewSize.Width, e.NewSize.Height);
+            RenderFrameNow();
+        }
+    }
+
     private void OnWindowStateChanged(object? sender, EventArgs e) => UpdateRenderingSubscription();
-    private void OnWindowActivated(object? sender, EventArgs e) => _isWindowActive = true;
+    private void OnWindowActivated(object? sender, EventArgs e)
+    {
+        _isWindowActive = true;
+        UpdateRenderingSubscription();
+    }
     private void OnWindowDeactivated(object? sender, EventArgs e) => _isWindowActive = false;
     private void OnIsVisibleChanged(object sender, DependencyPropertyChangedEventArgs e) => UpdateRenderingSubscription();
     private void OnParentWindowIsVisibleChanged(object sender, DependencyPropertyChangedEventArgs e) => UpdateRenderingSubscription();
+    private void OnParentWindowContentRendered(object? sender, EventArgs e)
+    {
+        UpdateRenderingSubscription();
+        RenderFrameNow();
+    }
 
     private void UpdateRenderingSubscription()
     {
         bool isMinimized = _parentWindow?.WindowState == WindowState.Minimized;
-        bool isWindowHidden = _parentWindow != null && (_parentWindow.Visibility != Visibility.Visible || !_parentWindow.IsVisible);
+        bool isWindowHidden = _parentWindow != null && _parentWindow.Visibility != Visibility.Visible;
         if (IsLoaded && IsVisible && !isMinimized && !isWindowHidden)
         {
             HookRendering();
@@ -137,24 +162,20 @@ public sealed class ParticleCanvas : FrameworkElement
 
     private static Particle CreateParticle(double width, double height)
     {
-        // Точные параметры с сайта https://amurkapve.ru/ (js/main.js & css/page-home.css)
-        // Форма: идеальный круг (border-radius: 50%)
-        // Размер: diameter = 1.5px..3.5px -> radius = 0.75px..1.75px
-        // Длительность пролета: 10s..25s
-        double diameter = 1.5 + Random.Shared.NextDouble() * 2.0;
+        double diameter = 2.1 + Random.Shared.NextDouble() * 2.2;
         double radius = diameter * 0.5;
-        double duration = 10.0 + Random.Shared.NextDouble() * 15.0;
-        double effectiveHeight = height > 0 ? height : 620.0;
+        double duration = 9.0 + Random.Shared.NextDouble() * 11.0;
+        double effectiveHeight = height > 0 ? height : 605.0;
         double speedY = -(effectiveHeight * 1.1 / duration);
 
         return new Particle
         {
             X = Random.Shared.NextDouble() * (width > 0 ? width : 960),
-            Y = effectiveHeight + 10.0,
+            Y = effectiveHeight + 12.0,
             Size = radius,
             SpeedY = speedY,
-            SpeedX = (Random.Shared.NextDouble() - 0.5) * 4.0,   // Прямой вертикальный подъем с микро-дрейфом
-            Opacity = 0.40                                      // Точная непрозрачность с сайта (opacity: 0.4)
+            SpeedX = (Random.Shared.NextDouble() - 0.5) * 10.0,
+            Opacity = 0.44 + Random.Shared.NextDouble() * 0.28
         };
     }
 
@@ -170,13 +191,12 @@ public sealed class ParticleCanvas : FrameworkElement
             return;
 
         double dt = (double)elapsedTicks / Stopwatch.Frequency;
-        if (dt > 0.1) dt = 0.016; // Защита от скачков при сворачивании или системных паузах
+        if (dt > 0.1) dt = 0.016;
 
         _lastFrameTimestamp = currentTimestamp;
 
         double w = ActualWidth;
         double h = ActualHeight;
-
         if (w <= 0 || h <= 0) return;
 
         if (!_isInitialized)
@@ -194,7 +214,7 @@ public sealed class ParticleCanvas : FrameworkElement
             {
                 Particle fresh = CreateParticle(w, h);
                 p.X = fresh.X;
-                p.Y = h + 10.0;
+                p.Y = h + 12.0;
                 p.Size = fresh.Size;
                 p.SpeedX = fresh.SpeedX;
                 p.SpeedY = fresh.SpeedY;
@@ -205,23 +225,37 @@ public sealed class ParticleCanvas : FrameworkElement
             if (p.X > w + 15) p.X = -15;
         }
 
-        double bottomLimit = h * 0.90;
-        double topLimit = h * 0.10;
+        RenderParticles(h);
+    }
+
+    private void RenderFrameNow()
+    {
+        double w = ActualWidth;
+        double h = ActualHeight;
+        if (w <= 0 || h <= 0) return;
+
+        if (!_isInitialized)
+        {
+            InitParticles(w, h);
+        }
+
+        RenderParticles(h);
+    }
+
+    private void RenderParticles(double height)
+    {
+        double bottomLimit = height * 0.88;
+        double topLimit = height * 0.12;
 
         using DrawingContext dc = _particleVisual.RenderOpen();
         for (int i = 0; i < _particles.Length; i++)
         {
             ref readonly Particle p = ref _particles[i];
 
-            // Точная кривая keyframes particleFloat с amurkapve.ru:
-            // 0% (низ) -> 0.0
-            // 10% пути снизу -> 0.4
-            // 90% пути -> 0.4
-            // 100% (верх) -> 0.0
             double fade;
             if (p.Y > bottomLimit)
             {
-                fade = Math.Clamp((h - p.Y) / Math.Max(1.0, h - bottomLimit), 0.0, 1.0);
+                fade = Math.Clamp((height - p.Y) / Math.Max(1.0, height - bottomLimit), 0.0, 1.0);
             }
             else if (p.Y < topLimit)
             {
@@ -235,9 +269,14 @@ public sealed class ParticleCanvas : FrameworkElement
             int alpha = Math.Clamp((int)(p.Opacity * fade * 255.0), 0, 255);
             if (alpha == 0) continue;
 
-            // Форма: четкий правильный круг (border-radius: 50%), цвет #00C878, без сторонних теней
-            SolidColorBrush brush = CachedBrushes[alpha];
-            dc.DrawEllipse(brush, null, new Point(p.X, p.Y), p.Size, p.Size);
+            // Деликатное внешнее свечение + чёткое изумрудное ядро #00C878
+            int haloAlpha = Math.Clamp((int)(alpha * 0.16), 0, 255);
+            if (haloAlpha > 0)
+            {
+                dc.DrawEllipse(CachedBrushes[haloAlpha], null, new Point(p.X, p.Y), p.Size * 1.9, p.Size * 1.9);
+            }
+
+            dc.DrawEllipse(CachedBrushes[alpha], null, new Point(p.X, p.Y), p.Size, p.Size);
         }
     }
 }

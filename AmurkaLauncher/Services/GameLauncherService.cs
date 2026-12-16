@@ -152,7 +152,7 @@ public sealed class GameLauncherService : IGameLauncherService
 
             if (_steamLocator.IsSteamRunning())
             {
-                return Result.Failure("Steam запущен, но вход в аккаунт ещё не выполнен. Войдите в Steam и нажмите «ЗАПУСТИТЬ ИГРУ» повторно.");
+                return Result.Failure("Steam запущен, но вход в аккаунт ещё не выполнен. Войдите в Steam и нажмите «Запустить игру» повторно.");
             }
 
             return Result.Failure("Не удалось дождаться запуска Steam. Откройте Steam вручную и повторите попытку.");

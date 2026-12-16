@@ -16,6 +16,9 @@ public sealed class UpdateInfo
     [JsonPropertyName("sha512")]
     public string Sha512 { get; set; } = string.Empty;
 
+    [JsonPropertyName("changelog")]
+    public string Changelog { get; set; } = string.Empty;
+
     [JsonIgnore]
     public string DownloadUrl { get; set; } = string.Empty;
 }

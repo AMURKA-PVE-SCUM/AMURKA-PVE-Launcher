@@ -13,6 +13,7 @@ using AmurkaInstaller.Core.Domain.Models;
 using AmurkaInstaller.Infrastructure.Abstractions;
 using AmurkaInstaller.Infrastructure.Services;
 using AmurkaInstaller.Presentation.ViewModels;
+using AmurkaLauncher.Infrastructure.Services.Notifications;
 using AmurkaLauncher.Infrastructure.Services.Tray;
 using Microsoft.Extensions.Logging;
 using AmurkaLauncher.Infrastructure.Abstractions;
@@ -246,6 +247,8 @@ public partial class App : Application
         ConfigureServices(serviceCollection);
         Services = serviceCollection.BuildServiceProvider();
 
+        Services.GetRequiredService<IWindowsNotificationService>().Initialize();
+
         var mainWindow = Services.GetRequiredService<MainWindow>();
         mainWindow.Show();
     }
@@ -273,6 +276,8 @@ public partial class App : Application
         });
 
         services.AddSingleton<ITrayManagerService, TrayManagerService>();
+        services.AddSingleton<INotificationSoundService, SoftChimeSoundService>();
+        services.AddSingleton<IWindowsNotificationService, WindowsNotificationService>();
         services.AddSingleton<IUpdateService, UpdateService>();
         services.AddSingleton<IClientMaintenanceService, ClientMaintenanceService>();
 

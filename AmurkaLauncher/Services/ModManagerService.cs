@@ -24,7 +24,7 @@ using Microsoft.Extensions.Logging;
 
 namespace AmurkaLauncher.Services;
 
-public sealed class ModManagerService : IModSyncEngine, IModCatalogRepository, IInstalledStateRepository, IDisposable
+public sealed partial class ModManagerService : IModSyncEngine, IModCatalogRepository, IInstalledStateRepository, IDisposable
 {
     public const string YandexDiskPublicUrl = "https://disk.yandex.ru/d/2FbSACljtnvwtg";
     private const string YandexDiskApiBase = "https://cloud-api.yandex.net/v1/disk/public/resources";
@@ -369,9 +369,8 @@ public sealed class ModManagerService : IModSyncEngine, IModCatalogRepository, I
                     continue;
                 }
 
-                // Полная валидация содержимого через хеш Git blob
-                string actualHash = await ComputeGitBlobHashAsync(filePath, ct);
-                if (string.Equals(actualHash, mod.Sha, StringComparison.OrdinalIgnoreCase))
+                // Полная валидация содержимого через SHA-256 или Git blob
+                if (await VerifyFileHashMatchesAsync(filePath, mod.Sha, ct))
                 {
                     mod.IsInstalled = true;
                     state[mod.Name] = new ManagedMod

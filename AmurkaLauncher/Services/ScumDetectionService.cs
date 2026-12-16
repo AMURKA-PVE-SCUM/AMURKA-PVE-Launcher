@@ -28,6 +28,9 @@ public sealed partial class ScumDetectionService(ILogger<ScumDetectionService>? 
 
     ModsPath IScumDetectionService.GetModsPath(GamePath gamePath) => ModsPath.From(GetModsPath(gamePath.Value));
 
+    ModStoragePath IScumDetectionService.ResolveDefaultModStoragePath(GamePath gamePath) =>
+        ModStoragePath.ResolveDefaultForGame(gamePath);
+
     public bool ResolveAndEnsurePaths(ref GamePath gamePath, ref ModsPath modsPath)
     {
         string? gp = gamePath.IsEmpty ? null : gamePath.Value;

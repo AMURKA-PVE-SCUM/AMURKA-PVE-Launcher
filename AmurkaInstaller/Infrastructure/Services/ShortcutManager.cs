@@ -98,6 +98,11 @@ public sealed class ShortcutManager(ILogger<ShortcutManager>? logger = null) : I
             link.SetDescription(description);
             link.SetIconLocation(targetPath, 0);
 
+            if (targetPath.EndsWith("AMURKA PVE Launcher.exe", StringComparison.OrdinalIgnoreCase))
+            {
+                TrySetShortcutAppUserModelId(link, Amurka.Shared.Core.Constants.AppConstants.ToastAppUserModelId);
+            }
+
             if (link is IPersistFile persistFile)
             {
                 persistFile.Save(shortcutPath, false);
@@ -180,5 +185,81 @@ public sealed class ShortcutManager(ILogger<ShortcutManager>? logger = null) : I
         void SetRelativePath([MarshalAs(UnmanagedType.LPWStr)] string pszPathRel, uint dwReserved);
         void Resolve(IntPtr hwnd, uint fFlags);
         void SetPath([MarshalAs(UnmanagedType.LPWStr)] string pszFile);
+    }
+
+    private void TrySetShortcutAppUserModelId(IShellLinkW link, string appUserModelId)
+    {
+        try
+        {
+            if (link is not IPropertyStore propertyStore) return;
+
+            var key = PropertyKey.AppUserModelId;
+            var pv = PropVariant.FromString(appUserModelId);
+            try
+            {
+                propertyStore.SetValue(ref key, ref pv);
+                propertyStore.Commit();
+            }
+            finally
+            {
+                pv.Clear();
+            }
+        }
+        catch (Exception ex)
+        {
+            logger?.LogDebug(ex, "Не удалось записать AppUserModelID в свойства ярлыка.");
+        }
+    }
+
+    [ComImport]
+    [Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99")]
+    [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IPropertyStore
+    {
+        void GetCount(out uint cProps);
+        void GetAt(uint iProp, out PropertyKey pkey);
+        void GetValue(ref PropertyKey key, out PropVariant pv);
+        void SetValue(ref PropertyKey key, ref PropVariant pv);
+        void Commit();
+    }
+
+    [StructLayout(LayoutKind.Sequential, Pack = 4)]
+    private struct PropertyKey
+    {
+        public Guid FormatId;
+        public uint PropertyId;
+
+        public static readonly PropertyKey AppUserModelId = new()
+        {
+            FormatId = new Guid("9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3"),
+            PropertyId = 5
+        };
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct PropVariant
+    {
+        private ushort _vt;
+        private ushort _wReserved1;
+        private ushort _wReserved2;
+        private ushort _wReserved3;
+        private IntPtr _ptr1;
+        private IntPtr _ptr2;
+
+        public static PropVariant FromString(string value) => new()
+        {
+            _vt = 31, // VT_LPWSTR
+            _ptr1 = Marshal.StringToCoTaskMemUni(value)
+        };
+
+        public void Clear()
+        {
+            if (_ptr1 != IntPtr.Zero)
+            {
+                Marshal.FreeCoTaskMem(_ptr1);
+                _ptr1 = IntPtr.Zero;
+            }
+            _vt = 0;
+        }
     }
 }

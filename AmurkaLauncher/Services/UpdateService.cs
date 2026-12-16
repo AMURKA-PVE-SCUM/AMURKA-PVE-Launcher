@@ -58,7 +58,13 @@ public sealed partial class UpdateService(
         // 1) Static launcher.json: no unauthenticated GitHub API quota.
         try
         {
-            using var response = await HttpClient.GetAsync(GitHubRawLauncherJsonUrl, HttpCompletionOption.ResponseHeadersRead, ct);
+            // Cache-busting query + no-cache headers bypass Fastly/raw.githubusercontent.com CDN staleness
+            string rawUrl = $"{GitHubRawLauncherJsonUrl}?cb={TimeProvider.GetUtcNow().ToUnixTimeSeconds()}";
+            using var rawRequest = new HttpRequestMessage(HttpMethod.Get, rawUrl);
+            rawRequest.Headers.CacheControl = new CacheControlHeaderValue { NoCache = true, NoStore = true };
+            rawRequest.Headers.Pragma.ParseAdd("no-cache");
+
+            using var response = await HttpClient.SendAsync(rawRequest, HttpCompletionOption.ResponseHeadersRead, ct);
             if (response.IsSuccessStatusCode)
             {
                 await using var stream = await response.Content.ReadAsStreamAsync(ct);
@@ -87,7 +93,11 @@ public sealed partial class UpdateService(
         // 2) Fallback: редирект GitHub Releases (без API rate-limit и без утечки сокетов)
         try
         {
-            using var resp = await RedirectClient.GetAsync(GitHubLatestRedirectUrl, HttpCompletionOption.ResponseHeadersRead, ct);
+            using var redirectRequest = new HttpRequestMessage(HttpMethod.Get, GitHubLatestRedirectUrl);
+            redirectRequest.Headers.CacheControl = new CacheControlHeaderValue { NoCache = true, NoStore = true };
+            redirectRequest.Headers.Pragma.ParseAdd("no-cache");
+
+            using var resp = await RedirectClient.SendAsync(redirectRequest, HttpCompletionOption.ResponseHeadersRead, ct);
             if (resp.StatusCode is HttpStatusCode.Redirect or HttpStatusCode.MovedPermanently)
             {
                 var location = resp.Headers.Location;
@@ -122,6 +132,8 @@ public sealed partial class UpdateService(
         try
         {
             using var request = new HttpRequestMessage(HttpMethod.Get, GitHubApiLatestReleaseUrl);
+            request.Headers.CacheControl = new CacheControlHeaderValue { NoCache = true, NoStore = true };
+            request.Headers.Pragma.ParseAdd("no-cache");
             using var response = await HttpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
             if (response.IsSuccessStatusCode)
             {

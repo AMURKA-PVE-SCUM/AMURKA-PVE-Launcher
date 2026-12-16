@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Amurka.Shared.Core.Constants;
+using Amurka.Shared.Core.Formatting;
 using Amurka.Shared.Platform;
 using AmurkaLauncher.Core.Domain.Enums;
 using AmurkaLauncher.Core.Domain.ValueObjects;
@@ -14,7 +15,7 @@ using System.Windows.Threading;
 namespace AmurkaLauncher.Presentation.ViewModels;
 
 [System.Runtime.Versioning.SupportedOSPlatform("windows")]
-public sealed partial class MainViewModel : ViewModelBase
+public sealed partial class MainViewModel : ViewModelBase, IDisposable
 {
     private static readonly string ServerIp = AppConstants.ServerAddress;
 
@@ -25,11 +26,20 @@ public sealed partial class MainViewModel : ViewModelBase
     private readonly IUpdateService _updateService;
     private readonly IProcessSupervisor _processSupervisor;
     private readonly IConfigRepository _configRepository;
+    private readonly IWindowsNotificationService _windowsNotificationService;
+    private readonly INotificationSoundService _notificationSoundService;
     private readonly ILogger<MainViewModel>? _logger;
 
     private readonly DispatcherTimer _updateCheckTimer = new();
+    private readonly DispatcherTimer _modsWatchTimer = new();
     private readonly DispatcherTimer _verificationTimer = new();
     private readonly DispatcherTimer _toastTimer = new();
+
+    private string _lastNotifiedModsFingerprint = string.Empty;
+    private string _lastChimedModsFingerprint = string.Empty;
+    private string _lastNotifiedUpdateVersion = string.Empty;
+    private bool _hasDeferredUpdatePrompt;
+    private CancellationTokenSource? _gameExitMonitorCts;
 
     public SettingsViewModel Settings { get; }
     public ModSyncViewModel ModSync { get; }
@@ -69,6 +79,8 @@ public sealed partial class MainViewModel : ViewModelBase
     public event Func<string, string, bool>? ConfirmationRequested;
     public event Action<string, string>? MessageDialogRequested;
     public event Action? GameLaunchedSuccessfully;
+    public event Action<string>? UpdatePromptRequested;
+    public event Action? BringLauncherToFrontRequested;
 
     public MainViewModel(
         SettingsViewModel settings,
@@ -81,6 +93,8 @@ public sealed partial class MainViewModel : ViewModelBase
         IUpdateService updateService,
         IProcessSupervisor processSupervisor,
         IConfigRepository configRepository,
+        IWindowsNotificationService windowsNotificationService,
+        INotificationSoundService notificationSoundService,
         ILogger<MainViewModel>? logger = null)
     {
         Settings = settings;
@@ -94,6 +108,8 @@ public sealed partial class MainViewModel : ViewModelBase
         _updateService = updateService;
         _processSupervisor = processSupervisor;
         _configRepository = configRepository;
+        _windowsNotificationService = windowsNotificationService;
+        _notificationSoundService = notificationSoundService;
         _logger = logger;
 
         AppVersionText = _updateService.CurrentVersion;
@@ -106,6 +122,7 @@ public sealed partial class MainViewModel : ViewModelBase
         ModSync.StatusChanged += OnModSyncStatusChanged;
         ModSync.ConfirmationRequested += OnModSyncConfirmationRequested;
         UpdateModal.ToastRequested += ShowToast;
+        _windowsNotificationService.ActionActivated += OnWindowsNotificationActionActivated;
 
         _toastTimer.Interval = TimeSpan.FromSeconds(3.5);
         _toastTimer.Tick += (_, _) =>
@@ -116,6 +133,9 @@ public sealed partial class MainViewModel : ViewModelBase
 
         _updateCheckTimer.Interval = TimeSpan.FromSeconds(60);
         _updateCheckTimer.Tick += async (_, _) => await PeriodicCheckForUpdatesAsync();
+
+        _modsWatchTimer.Interval = TimeSpan.FromMinutes(3);
+        _modsWatchTimer.Tick += async (_, _) => await PeriodicCheckModsCatalogAsync();
 
         _verificationTimer.Interval = TimeSpan.FromMinutes(2);
         _verificationTimer.Tick += async (_, _) => await PingVerificationAsync();
@@ -128,11 +148,14 @@ public sealed partial class MainViewModel : ViewModelBase
 
         // Параллельная загрузка списка модов и проверка обновлений для максимальной скорости старта
         await Task.WhenAll(
-            ModSync.LoadCatalogAsync(Settings.CurrentModsPath),
+            ModSync.LoadCatalogAsync(Settings.CurrentModsPath, Settings.CurrentModStoragePath),
             CheckForUpdatesAsync()
         );
 
+        MaybeNotifyModsUpdateAvailable(forceCheck: true);
+
         _updateCheckTimer.Start();
+        _modsWatchTimer.Start();
         _verificationTimer.Start();
         _ = PingVerificationAsync();
     }
@@ -165,28 +188,26 @@ public sealed partial class MainViewModel : ViewModelBase
         // Проверяем актуальность каталога модов
         if (ModSync.AvailableMods.Count == 0)
         {
-            await ModSync.LoadCatalogAsync(Settings.CurrentModsPath);
+            await ModSync.LoadCatalogAsync(Settings.CurrentModsPath, Settings.CurrentModStoragePath);
         }
 
-        // Сверка синхронизации перед входом на сервер
+        // Сверка синхронизации modstorage перед запуском
         if (ModSync.AvailableMods.Count > 0)
         {
-            var (isSynced, missing, obsolete) = await ModSync.CheckSyncStatusAsync(Settings.CurrentModsPath);
+            var (isStorageSynced, missingForStorage) =
+                await ModSync.CheckSyncStatusAsync(Settings.CurrentModsPath, Settings.CurrentModStoragePath);
 
-            if (!isSynced)
+            if (!isStorageSynced)
             {
-                var reasons = new List<string>();
-                if (missing.Count > 0) reasons.Add($"Необходимо скачать или обновить: {missing.Count} модов");
-                if (obsolete.Count > 0) reasons.Add($"Обнаружено устаревших или сторонних файлов: {obsolete.Count}");
-
-                string reasonText = string.Join("\n• ", reasons);
                 bool syncNow = ConfirmationRequested?.Invoke(
-                    $"Внимание: обнаружен рассинхрон модификаций с Яндекс Диском!\n\n• {reasonText}\n\nПеред подключением к серверу необходимо иметь 100% синхронизированный набор модов.\n\nВыполнить синхронизацию прямо сейчас?",
+                    missingForStorage.Count > 0
+                        ? $"Для входа на сервер не хватает {RussianTextFormatter.ModsCount(missingForStorage.Count)} в хранилище.\n\nСкачать обновления с Яндекс Диска прямо сейчас?"
+                        : "Обнаружены устаревшие файлы в хранилище модов.\n\nВыполнить синхронизацию с Яндекс Диском прямо сейчас?",
                     "Требуется синхронизация") ?? false;
 
                 if (syncNow)
                 {
-                    await ModSync.SynchronizeAsync(Settings.CurrentModsPath);
+                    await ModSync.SynchronizeAsync(Settings.CurrentModsPath, Settings.CurrentModStoragePath);
                 }
                 return;
             }
@@ -200,6 +221,7 @@ public sealed partial class MainViewModel : ViewModelBase
         }
 
         IsBusy = true;
+        bool modsMovedToGame = false;
         try
         {
             if (!_gameLauncherService.IsSteamRunning())
@@ -217,7 +239,7 @@ public sealed partial class MainViewModel : ViewModelBase
                         return;
                     }
 
-                    StatusText = "Ожидание запуска и входа в Steam...";
+                    StatusText = "Ожидание запуска Steam...";
                     IsStatusOk = true;
 
                     var steamBootResult = await _gameLauncherService.EnsureSteamStartedAsync(Settings.CurrentGamePath);
@@ -234,7 +256,7 @@ public sealed partial class MainViewModel : ViewModelBase
                 else
                 {
                     MessageDialogRequested?.Invoke(
-                        "Внимание: клиент Steam не запущен или не найден!\n\nПожалуйста, запустите Steam, войдите в аккаунт и нажмите «ЗАПУСТИТЬ ИГРУ» ещё раз.",
+                        "Внимание: клиент Steam не запущен или не найден!\n\nПожалуйста, запустите Steam, войдите в аккаунт и нажмите «Запустить игру» ещё раз.",
                         "Требуется запуск Steam");
                     StatusText = "Запустите Steam перед стартом игры";
                     IsStatusOk = false;
@@ -243,7 +265,7 @@ public sealed partial class MainViewModel : ViewModelBase
             }
             else if (!_gameLauncherService.IsSteamReady())
             {
-                StatusText = "Ожидание авторизации и подключения Steam...";
+                StatusText = "Ожидание авторизации и подключения к Steam...";
                 IsStatusOk = true;
 
                 var steamReadyResult = await _gameLauncherService.EnsureSteamStartedAsync(Settings.CurrentGamePath);
@@ -254,6 +276,17 @@ public sealed partial class MainViewModel : ViewModelBase
                         "Ожидание Steam");
                     StatusText = "Ожидается вход в Steam";
                     IsStatusOk = false;
+                    return;
+                }
+            }
+
+            if (ModSync.AvailableMods.Count > 0)
+            {
+                StatusText = "Подготовка модов к запуску игры...";
+                IsStatusOk = true;
+                modsMovedToGame = await ModSync.ActivateModsForGameAsync(Settings.CurrentModsPath, Settings.CurrentModStoragePath);
+                if (!modsMovedToGame)
+                {
                     return;
                 }
             }
@@ -271,8 +304,11 @@ public sealed partial class MainViewModel : ViewModelBase
             var result = await _gameLauncherService.LaunchGameAsync(Settings.CurrentGamePath, LaunchMode);
             if (result.IsSuccess)
             {
+                StatusText = "SCUM запущен · моды активны";
+                IsStatusOk = true;
                 ShowToast("SCUM запущен!");
                 GameLaunchedSuccessfully?.Invoke();
+                StartGameExitWatcher();
 
                 // Оптимизация памяти лаунчера: сброс неиспользуемого рабочего набора для освобождения ОЗУ игре SCUM
                 _ = Task.Run(async () =>
@@ -283,6 +319,11 @@ public sealed partial class MainViewModel : ViewModelBase
             }
             else
             {
+                if (modsMovedToGame)
+                {
+                    await ModSync.RecallModsFromGameAsync(Settings.CurrentModsPath, Settings.CurrentModStoragePath);
+                }
+
                 ShowToast(result.Error ?? "Ошибка запуска", true);
                 StatusText = "Ошибка запуска";
                 IsStatusOk = false;
@@ -290,6 +331,11 @@ public sealed partial class MainViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
+            if (modsMovedToGame)
+            {
+                await ModSync.RecallModsFromGameAsync(Settings.CurrentModsPath, Settings.CurrentModStoragePath);
+            }
+
             ShowToast($"Ошибка запуска: {ex.Message}", true);
             StatusText = "Ошибка запуска";
             IsStatusOk = false;
@@ -303,13 +349,17 @@ public sealed partial class MainViewModel : ViewModelBase
     [RelayCommand]
     public async Task SynchronizeModsAsync()
     {
-        await ModSync.SynchronizeAsync(Settings.CurrentModsPath);
+        bool ok = await ModSync.SynchronizeAsync(Settings.CurrentModsPath, Settings.CurrentModStoragePath);
+        if (ok && !string.IsNullOrEmpty(ModSync.CurrentCatalogFingerprint))
+        {
+            _lastNotifiedModsFingerprint = ModSync.CurrentCatalogFingerprint;
+        }
     }
 
     [RelayCommand]
     public async Task DeleteModsAsync()
     {
-        await ModSync.DeleteAllModsAsync(Settings.CurrentModsPath);
+        await ModSync.DeleteAllModsAsync(Settings.CurrentModsPath, Settings.CurrentModStoragePath);
     }
 
     [RelayCommand]
@@ -325,21 +375,21 @@ public sealed partial class MainViewModel : ViewModelBase
     public async Task WipeClientAsync()
     {
         bool confirmed = ConfirmationRequested?.Invoke(
-            "Внимание: будет полностью удален кэш клиента SCUM (%LOCALAPPDATA%\\SCUM)!\n\nЭто действие сбросит локальные временные файлы и графический кэш игры (помогает при сбоях и вылетах SCUM).\n\nПродолжить?",
-            "Очистка клиента SCUM") ?? false;
+            "Внимание: будет полностью удалён кэш клиента SCUM (%LOCALAPPDATA%\\SCUM)!\n\nЭто действие сбросит локальные временные файлы и кэш шейдеров игры (помогает при сбоях и вылетах SCUM).\n\nПродолжить?",
+            "Очистка кэша SCUM") ?? false;
 
         if (!confirmed) return;
 
         IsBusy = true;
-        StatusText = "Очистка клиента SCUM...";
+        StatusText = "Очистка кэша SCUM...";
         try
         {
             var res = await _maintenanceService.WipeClientCacheAsync();
             if (res.IsSuccess)
             {
                 string msg = res.Value.wasEmpty
-                    ? "Папка клиента SCUM уже была чиста!\n\nВременные файлы и кэш отсутствуют."
-                    : "Очистка клиента SCUM успешно завершена!\n\nПапка %LOCALAPPDATA%\\SCUM полностью удалена.\nПри следующем входе игра создаст новые чистые файлы конфигурации.";
+                    ? "Папка кэша SCUM уже пуста.\n\nВременные файлы и кэш отсутствуют."
+                    : "Очистка кэша SCUM успешно завершена!\n\nПапка %LOCALAPPDATA%\\SCUM полностью удалена.\nПри следующем запуске игра создаст новые файлы конфигурации.";
 
                 MessageDialogRequested?.Invoke(msg, "Очистка завершена");
                 ShowToast("Клиент SCUM успешно очищен!");
@@ -406,14 +456,47 @@ public sealed partial class MainViewModel : ViewModelBase
     }
 
     [RelayCommand]
-    public async Task CheckForUpdatesAsync()
+    public Task CheckForUpdatesAsync() => CheckForUpdatesInternalAsync(forceShow: false);
+
+    private async Task CheckForUpdatesInternalAsync(bool forceShow)
     {
         try
         {
+            if (_hasDeferredUpdatePrompt && !_processSupervisor.IsGameRunning())
+            {
+                _hasDeferredUpdatePrompt = false;
+                UpdateModal.ForceShowPendingUpdate();
+                UpdatePromptRequested?.Invoke(UpdateModal.UpdateVersion);
+                return;
+            }
+
             var update = await _updateService.CheckForUpdateAsync();
             if (update != null)
             {
-                UpdateModal.SetAvailableUpdate(update);
+                if (_processSupervisor.IsGameRunning())
+                {
+                    UpdateModal.SetAvailableUpdate(update, forceShow: false);
+                    _hasDeferredUpdatePrompt = true;
+
+                    if (!string.Equals(_lastNotifiedUpdateVersion, update.Version, StringComparison.OrdinalIgnoreCase))
+                    {
+                        _lastNotifiedUpdateVersion = update.Version;
+                        _windowsNotificationService.NotifyLauncherUpdateAvailable(update.Version, update.Changelog);
+                    }
+                    return;
+                }
+
+                bool shouldPrompt = UpdateModal.SetAvailableUpdate(update, forceShow);
+                if ((shouldPrompt || forceShow) && !UpdateModal.IsDismissedForVersion(update.Version))
+                {
+                    UpdatePromptRequested?.Invoke(update.Version);
+                }
+
+                if (!string.Equals(_lastNotifiedUpdateVersion, update.Version, StringComparison.OrdinalIgnoreCase))
+                {
+                    _lastNotifiedUpdateVersion = update.Version;
+                    _windowsNotificationService.NotifyLauncherUpdateAvailable(update.Version, update.Changelog);
+                }
             }
         }
         catch (Exception ex)
@@ -425,8 +508,145 @@ public sealed partial class MainViewModel : ViewModelBase
     private async Task PeriodicCheckForUpdatesAsync()
     {
         if (UpdateModal.IsDownloadingUpdate || ModSync.IsDownloading) return;
-        await CheckForUpdatesAsync();
+        await CheckForUpdatesInternalAsync(forceShow: false);
         MemoryOptimizer.TrimWorkingSet();
+    }
+
+    private async Task PeriodicCheckModsCatalogAsync()
+    {
+        if (IsBusy || ModSync.IsDownloading || ModSync.IsLoadingCatalog) return;
+
+        try
+        {
+            bool loaded = await ModSync.LoadCatalogAsync(Settings.CurrentModsPath, Settings.CurrentModStoragePath);
+            if (!loaded || string.IsNullOrEmpty(ModSync.CurrentCatalogFingerprint)) return;
+
+            if (!string.Equals(_lastNotifiedModsFingerprint, ModSync.CurrentCatalogFingerprint, StringComparison.Ordinal))
+            {
+                MaybeNotifyModsUpdateAvailable(forceCheck: false);
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger?.LogDebug(ex, "Фоновая проверка каталога модов завершилась исключением.");
+        }
+    }
+
+    private void MaybeNotifyModsUpdateAvailable(bool forceCheck)
+    {
+        string fingerprint = ModSync.CurrentCatalogFingerprint;
+        if (string.IsNullOrEmpty(fingerprint)) return;
+
+        int missingStorage = ModSync.AvailableMods.Count(m => !m.IsInStorage && !m.IsInstalled);
+        if (missingStorage <= 0)
+        {
+            _lastNotifiedModsFingerprint = fingerprint;
+            return;
+        }
+
+        if (forceCheck || !string.Equals(_lastNotifiedModsFingerprint, fingerprint, StringComparison.Ordinal))
+        {
+            _lastNotifiedModsFingerprint = fingerprint;
+            long missingBytes = ModSync.AvailableMods
+                .Where(m => !m.IsInStorage && !m.IsInstalled)
+                .Sum(m => Math.Max(0, m.Size));
+            _windowsNotificationService.NotifyModsUpdatedOnYandex(ModSync.AvailableCount, missingStorage, missingBytes);
+        }
+
+        if (!_processSupervisor.IsGameRunning() &&
+            !string.Equals(_lastChimedModsFingerprint, fingerprint, StringComparison.Ordinal))
+        {
+            _lastChimedModsFingerprint = fingerprint;
+            _notificationSoundService.PlayModsUpdateChime();
+        }
+    }
+
+    private void StartGameExitWatcher()
+    {
+        _gameExitMonitorCts?.Cancel();
+        _gameExitMonitorCts?.Dispose();
+        _gameExitMonitorCts = new CancellationTokenSource();
+        var ct = _gameExitMonitorCts.Token;
+
+        _ = Task.Run(() => MonitorGameExitAndRecallModsAsync(ct), ct);
+    }
+
+    private async Task MonitorGameExitAndRecallModsAsync(CancellationToken ct)
+    {
+        try
+        {
+            // Ждём появления процесса SCUM (до 60 секунд на холодный старт Steam/EAC)
+            bool seenRunning = false;
+            for (int i = 0; i < 60; i++)
+            {
+                if (ct.IsCancellationRequested) return;
+                if (_processSupervisor.IsGameRunning())
+                {
+                    seenRunning = true;
+                    break;
+                }
+                await Task.Delay(1000, ct);
+            }
+
+            if (seenRunning)
+            {
+                // Требуем 10 секунд стабильного отсутствия процессов, чтобы переход от лаунчера EAC к SCUM-Win64-Shipping не считался выходом
+                int consecutiveNotRunning = 0;
+                while (consecutiveNotRunning < 10)
+                {
+                    if (ct.IsCancellationRequested) return;
+                    if (_processSupervisor.IsGameRunning())
+                    {
+                        consecutiveNotRunning = 0;
+                    }
+                    else
+                    {
+                        consecutiveNotRunning++;
+                    }
+                    await Task.Delay(1000, ct);
+                }
+            }
+
+            // Пауза, чтобы Windows и античит полностью освободили файловые дескрипторы после закрытия SCUM
+            await Task.Delay(2000, ct);
+
+            await ModSync.RecallModsFromGameAsync(Settings.CurrentModsPath, Settings.CurrentModStoragePath, ct);
+            MemoryOptimizer.TrimWorkingSet();
+
+            if (_hasDeferredUpdatePrompt)
+            {
+                RunOnUi(() => _ = CheckForUpdatesInternalAsync(forceShow: false));
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception ex)
+        {
+            _logger?.LogWarning(ex, "Сбой фонового отслеживания выхода SCUM для возврата модов в modstorage.");
+        }
+    }
+
+    private async void OnWindowsNotificationActionActivated(WindowsNotificationAction action)
+    {
+        BringLauncherToFrontRequested?.Invoke();
+
+        switch (action)
+        {
+            case WindowsNotificationAction.SyncMods:
+                await SynchronizeModsAsync();
+                break;
+            case WindowsNotificationAction.UpdateLauncher:
+                if (!UpdateModal.IsVisible)
+                {
+                    UpdateModal.ForceShowPendingUpdate();
+                    if (!UpdateModal.IsVisible)
+                    {
+                        await CheckForUpdatesInternalAsync(forceShow: true);
+                    }
+                }
+                break;
+        }
     }
 
     private async Task PingVerificationAsync()
@@ -436,7 +656,7 @@ public sealed partial class MainViewModel : ViewModelBase
             string? steamId = _verificationService.GetActiveSteamId64(Settings.CurrentGamePath);
             if (!string.IsNullOrEmpty(steamId))
             {
-                await _verificationService.SendVerificationToAllAsync(steamId, AppVersionText, ModSync.InstalledCount, ServerIp);
+                await _verificationService.SendVerificationToAllAsync(steamId, AppVersionText, ModSync.StorageCount, ServerIp);
             }
         }
         catch (Exception ex)
@@ -447,7 +667,7 @@ public sealed partial class MainViewModel : ViewModelBase
 
     private async void OnSettingsPathsChanged()
     {
-        await ModSync.LoadCatalogAsync(Settings.CurrentModsPath);
+        await ModSync.LoadCatalogAsync(Settings.CurrentModsPath, Settings.CurrentModStoragePath);
     }
 
     private void OnModSyncStatusChanged(string msg, bool ok)
@@ -468,10 +688,17 @@ public sealed partial class MainViewModel : ViewModelBase
         ModSync.StatusChanged -= OnModSyncStatusChanged;
         ModSync.ConfirmationRequested -= OnModSyncConfirmationRequested;
         UpdateModal.ToastRequested -= ShowToast;
+        _windowsNotificationService.ActionActivated -= OnWindowsNotificationActionActivated;
 
+        _gameExitMonitorCts?.Cancel();
+        _gameExitMonitorCts?.Dispose();
+        _gameExitMonitorCts = null;
         _updateCheckTimer.Stop();
+        _modsWatchTimer.Stop();
         _verificationTimer.Stop();
         _toastTimer.Stop();
         _discordRpcService.Dispose();
     }
+
+    public void Dispose() => Cleanup();
 }

@@ -8,11 +8,14 @@
         d:DataContext="{d:DesignInstance Type=vm:InstallerViewModel}"
         mc:Ignorable="d"
         Title="Установка AMURKA PVE Launcher"
-        Height="490" Width="680"
+        Height="515" Width="690"
         WindowStartupLocation="CenterScreen"
         WindowStyle="None"
         AllowsTransparency="True"
-        Background="Transparent">
+        Background="Transparent"
+        TextOptions.TextFormattingMode="Display"
+        TextOptions.TextRenderingMode="ClearType"
+        RenderOptions.ClearTypeHint="Enabled">
 
     <Window.Resources>
         <ResourceDictionary>
@@ -28,142 +31,236 @@
             <!-- Background Layer -->
             <Grid.Background>
                 <RadialGradientBrush Center="0.5,0.2" GradientOrigin="0.5,0.2" RadiusX="0.9" RadiusY="0.9">
-                    <GradientStop Color="#181333" Offset="0"/>
+                    <GradientStop Color="#141028" Offset="0"/>
                     <GradientStop Color="#0A0A0A" Offset="1"/>
                 </RadialGradientBrush>
             </Grid.Background>
 
-            <!-- Animated Particles -->
+            <!-- Animated Particles (#00C878) -->
             <controls:ParticleCanvas IsHitTestVisible="False"/>
 
             <Grid>
                 <Grid.RowDefinitions>
-                    <RowDefinition Height="42"/>
+                    <RowDefinition Height="44"/>
                     <RowDefinition Height="*"/>
                 </Grid.RowDefinitions>
 
-                <!-- Custom Title Bar -->
-                <Border Grid.Row="0" Background="#90090D14" BorderBrush="#18FFFFFF" BorderThickness="0,0,0,1" MouseLeftButtonDown="TitleBar_MouseDown">
-                    <Grid>
+                <!-- Custom Title Bar (Enterprise Grid) -->
+                <Border Grid.Row="0" Background="#B0090D14" BorderBrush="#1CFFFFFF" BorderThickness="0,0,0,1" MouseLeftButtonDown="TitleBar_MouseDown">
+                    <Grid Margin="16,0,10,0">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
 
-                        <!-- Left: Branding -->
-                        <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="14,0,0,0">
-                            <Image x:Name="TitleIcon" Width="18" Height="18" Margin="0,0,8,0" RenderOptions.BitmapScalingMode="HighQuality"/>
-                            <TextBlock Text="AMURKA" FontWeight="Black" FontSize="13" Foreground="#FFFFFF" VerticalAlignment="Center"/>
-                            <TextBlock Text="PVE" FontWeight="Black" FontSize="13" Foreground="{StaticResource AccentBrush}" Margin="4,0,0,0" VerticalAlignment="Center"/>
-                            <Border Background="#1600FF88" BorderBrush="#3500FF88" BorderThickness="1" CornerRadius="4" Padding="6,1.5" Margin="8,0,0,0" VerticalAlignment="Center">
-                                <TextBlock Text="УСТАНОВЩИК" FontSize="8.5" FontWeight="Bold" Foreground="{StaticResource AccentBrush}"/>
-                            </Border>
-                        </StackPanel>
+                        <!-- Left: Branding Grid -->
+                        <Grid Grid.Column="0" VerticalAlignment="Center">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="8"/>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="4"/>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="8"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
 
-                        <!-- Right: Window Controls -->
-                        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,10,0">
-                            <Button Style="{StaticResource TitleBarBtnStyle}" Click="MinimizeBtn_Click" ToolTip="Свернуть">
-                                <Path Data="{StaticResource IconWinMinimizeGeometry}"
-                                      Stroke="{Binding Path=Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                                      StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
-                                      Width="10" Height="10" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            <Image x:Name="TitleIcon" Grid.Column="0" Width="20" Height="20" RenderOptions.BitmapScalingMode="HighQuality" VerticalAlignment="Center"/>
+                            <TextBlock Grid.Column="2" Text="AMURKA" FontWeight="Black" FontSize="13" Foreground="#F8FAFC" VerticalAlignment="Center"/>
+                            <TextBlock Grid.Column="4" Text="PVE" FontWeight="Black" FontSize="13" Foreground="{StaticResource AccentBrush}" VerticalAlignment="Center"/>
+                            <Border Grid.Column="6" Background="#14FFFFFF" BorderBrush="#26FFFFFF" BorderThickness="1" CornerRadius="4" Padding="7,2" VerticalAlignment="Center">
+                                <TextBlock Text="УСТАНОВЩИК" FontSize="8.5" FontWeight="Bold" Foreground="#CBD5E1"/>
+                            </Border>
+                        </Grid>
+
+                        <!-- Right: Window Controls Grid -->
+                        <Grid Grid.Column="2" VerticalAlignment="Center">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+
+                            <Button Grid.Column="0" Style="{StaticResource TitleBarBtnStyle}" Click="MinimizeBtn_Click" ToolTip="Свернуть">
+                                <Viewbox Width="10" Height="10">
+                                    <Canvas Width="10" Height="10">
+                                        <Path Data="{StaticResource IconWinMinimizeGeometry}"
+                                              Stroke="{Binding Path=Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                              StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                                    </Canvas>
+                                </Viewbox>
                             </Button>
-                            <Button Style="{StaticResource TitleBarCloseBtnStyle}" Click="CloseBtn_Click" ToolTip="Закрыть">
-                                <Path Data="{StaticResource IconWinCloseGeometry}"
-                                      Stroke="{Binding Path=Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                                      StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
-                                      Width="10" Height="10" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+
+                            <Button Grid.Column="1" Style="{StaticResource TitleBarCloseBtnStyle}" Click="CloseBtn_Click" ToolTip="Закрыть">
+                                <Viewbox Width="10" Height="10">
+                                    <Canvas Width="10" Height="10">
+                                        <Path Data="{StaticResource IconWinCloseGeometry}"
+                                              Stroke="{Binding Path=Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                              StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                                    </Canvas>
+                                </Viewbox>
                             </Button>
-                        </StackPanel>
+                        </Grid>
                     </Grid>
                 </Border>
 
                 <!-- STEP 1: WELCOME & OPTIONS VIEW -->
-                <Grid Grid.Row="1" Margin="30,20,30,24"
-                      Visibility="{Binding IsWelcomeStep, Converter={StaticResource BooleanToVisibilityConverter}}">
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto"/> <!-- Header -->
-                        <RowDefinition Height="Auto"/> <!-- Path Card -->
-                        <RowDefinition Height="Auto"/> <!-- Checkboxes -->
-                        <RowDefinition Height="*"/>    <!-- Action Button -->
-                    </Grid.RowDefinitions>
+                <Border Grid.Row="1" Margin="18,16,18,18" Background="#5C0D1119" BorderBrush="#24FFFFFF" BorderThickness="1" CornerRadius="14" Padding="22,18"
+                        Visibility="{Binding IsWelcomeStep, Converter={StaticResource BooleanToVisibilityConverter}}">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/> <!-- Header -->
+                            <RowDefinition Height="16"/>
+                            <RowDefinition Height="Auto"/> <!-- Path Card -->
+                            <RowDefinition Height="12"/>
+                            <RowDefinition Height="Auto"/> <!-- Options Card -->
+                            <RowDefinition Height="*"/>    <!-- Spacer -->
+                            <RowDefinition Height="Auto"/> <!-- Install Button -->
+                        </Grid.RowDefinitions>
 
-                    <!-- Header -->
-                    <StackPanel Grid.Row="0" Margin="0,0,0,20">
-                        <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
-                            <TextBlock Text="AMURKA " FontSize="26" FontWeight="Black" Foreground="#FFFFFF"/>
-                            <TextBlock Text="PVE LAUNCHER" FontSize="26" FontWeight="Black" Foreground="{StaticResource AccentBrush}"/>
-                        </StackPanel>
-                        <TextBlock Text="Официальный быстрый клиент для автоматической синхронизации модов и входа на сервер SCUM."
-                                   FontSize="12" Foreground="{StaticResource TextSecondaryBrush}"/>
-                        <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
-                            <Border Background="#1800FF88" BorderBrush="#3000FF88" BorderThickness="1" CornerRadius="6" Padding="8,3" Margin="0,0,8,0">
-                                <TextBlock Text="{Binding AppVersionText}" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource AccentBrush}"/>
-                            </Border>
-                            <Border Background="#186C5CE7" BorderBrush="#306C5CE7" BorderThickness="1" CornerRadius="6" Padding="8,3">
-                                <TextBlock Text="Сервер: 85.88.179.207:7004" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource PurpleBrush}"/>
-                            </Border>
-                        </StackPanel>
-                    </StackPanel>
+                        <!-- Hero Header -->
+                        <Grid Grid.Row="0">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="6"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="12"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
 
-                    <!-- Path Card -->
-                    <Border Grid.Row="1" Background="#0E121A" BorderBrush="#20FFFFFF" BorderThickness="1" CornerRadius="10" Padding="16" Margin="0,0,0,16">
-                        <StackPanel>
-                            <TextBlock Text="Папка установки программы" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,8"/>
+                            <Grid Grid.Row="0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0" Text="AMURKA " FontSize="25" FontWeight="Black" Foreground="#F8FAFC"/>
+                                <TextBlock Grid.Column="1" Text="PVE LAUNCHER" FontSize="25" FontWeight="Black" Foreground="{StaticResource AccentBrush}"/>
+                            </Grid>
+
+                            <TextBlock Grid.Row="2" Text="Официальный лаунчер для синхронизации модов и быстрого входа в SCUM."
+                                       FontSize="12" Foreground="#CBD5E1" TextWrapping="Wrap"/>
+
+                            <Grid Grid.Row="4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="8"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+
+                                <Border Grid.Column="0" Background="#1A00FF88" BorderBrush="#3800FF88" BorderThickness="1" CornerRadius="6" Padding="10,4">
+                                    <TextBlock Text="{Binding AppVersionText}" FontSize="11" FontWeight="Bold" Foreground="#5CFFAF"/>
+                                </Border>
+                                <Border Grid.Column="2" Background="#246C5CE7" BorderBrush="#488B7CF7" BorderThickness="1" CornerRadius="6" Padding="10,4">
+                                    <TextBlock Text="Сервер · 85.88.179.207:7004" FontSize="11" FontWeight="SemiBold" Foreground="#D8CEFF"/>
+                                </Border>
+                            </Grid>
+                        </Grid>
+
+                        <!-- Path Selection Card -->
+                        <Border Grid.Row="2" Background="#6E080B12" BorderBrush="#22FFFFFF" BorderThickness="1" CornerRadius="10" Padding="16,14">
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="10"/>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="8"/>
+                                    <RowDefinition Height="Auto"/>
+                                </Grid.RowDefinitions>
+
+                                <Grid Grid.Row="0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="3"/>
+                                        <ColumnDefinition Width="8"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Border Grid.Column="0" Background="{StaticResource AccentBrush}" CornerRadius="2"/>
+                                    <TextBlock Grid.Column="2" Text="ПАПКА УСТАНОВКИ" FontSize="11" FontWeight="Bold" Foreground="#E2E8F0" VerticalAlignment="Center"/>
+                                </Grid>
+
+                                <Grid Grid.Row="2">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="8"/>
+                                        <ColumnDefinition Width="42"/>
+                                    </Grid.ColumnDefinitions>
+
+                                    <TextBox Grid.Column="0" Style="{StaticResource InstallerTextBoxStyle}"
+                                             Text="{Binding InstallPath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                             ToolTip="{Binding InstallPath}"/>
+
+                                    <Button Grid.Column="2" Width="42" Height="38" Cursor="Hand" Command="{Binding BrowseInstallFolderCommand}" ToolTip="Выбрать папку установки"
+                                            Background="{StaticResource PurpleDimBrush}" BorderBrush="#488B7CF7" BorderThickness="1">
+                                        <Button.Template>
+                                            <ControlTemplate TargetType="Button">
+                                                <Border x:Name="bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="8">
+                                                    <Viewbox Width="16" Height="16" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                                        <Canvas Width="24" Height="24">
+                                                            <Path Data="{StaticResource IconFolderOpenGeometry}" Stroke="#C4B5FD" StrokeThickness="1.9" StrokeLineJoin="Round" Fill="#408B7CF7"/>
+                                                        </Canvas>
+                                                    </Viewbox>
+                                                </Border>
+                                                <ControlTemplate.Triggers>
+                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                        <Setter TargetName="bd" Property="Background" Value="#406C5CE7"/>
+                                                    </Trigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </Button.Template>
+                                    </Button>
+                                </Grid>
+
+                                <Grid Grid.Row="4">
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="3"/>
+                                        <RowDefinition Height="Auto"/>
+                                    </Grid.RowDefinitions>
+                                    <TextBlock Grid.Row="0" Text="{Binding DiskSpaceInfo}" FontSize="10.5" Foreground="#94A3B8"/>
+                                    <TextBlock Grid.Row="2" Text="Локальное хранилище модов создаётся внутри этой папки автоматически" FontSize="10" Foreground="#94A3B8"/>
+                                </Grid>
+                            </Grid>
+                        </Border>
+
+                        <!-- Options Card -->
+                        <Border Grid.Row="4" Background="#6E080B12" BorderBrush="#22FFFFFF" BorderThickness="1" CornerRadius="10" Padding="16,12">
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="8"/>
-                                    <ColumnDefinition Width="42"/>
+                                    <ColumnDefinition Width="16"/>
+                                    <ColumnDefinition Width="*"/>
                                 </Grid.ColumnDefinitions>
-
-                                <Border Grid.Column="0" Background="#40000000" BorderBrush="#25FFFFFF" BorderThickness="1" CornerRadius="8">
-                                    <TextBox Background="Transparent" Foreground="#FFFFFF" BorderThickness="0"
-                                             Padding="12,10" FontSize="12"
-                                             Text="{Binding InstallPath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-                                </Border>
-
-                                <Button Grid.Column="2" Width="42" Height="38" Cursor="Hand" Command="{Binding BrowseInstallFolderCommand}"
-                                        Background="{StaticResource PurpleDimBrush}" BorderBrush="#356C5CE7" BorderThickness="1">
-                                    <Button.Template>
-                                        <ControlTemplate TargetType="Button">
-                                            <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="8">
-                                                <Path Data="{StaticResource IconFolderOpenGeometry}" Fill="{StaticResource PurpleBrush}" Width="16" Height="16" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                            </Border>
-                                        </ControlTemplate>
-                                    </Button.Template>
-                                </Button>
+                                <CheckBox Grid.Column="0" Content="Ярлык на рабочем столе" Style="{StaticResource CyberCheckBoxStyle}"
+                                          IsChecked="{Binding CreateDesktopShortcut}"/>
+                                <CheckBox Grid.Column="2" Content="Ярлык в меню «Пуск»" Style="{StaticResource CyberCheckBoxStyle}"
+                                          IsChecked="{Binding CreateStartMenuShortcut}"/>
                             </Grid>
-                            <TextBlock Text="{Binding DiskSpaceInfo}" FontSize="10" Foreground="{StaticResource TextTertiaryBrush}" Margin="2,8,0,0"/>
-                        </StackPanel>
-                    </Border>
+                        </Border>
 
-                    <!-- Options -->
-                    <StackPanel Grid.Row="2" Margin="0,0,0,16">
-                        <CheckBox Content="Создать ярлык на Рабочем столе" Style="{StaticResource CyberCheckBoxStyle}"
-                                  IsChecked="{Binding CreateDesktopShortcut}" Margin="0,0,0,8"/>
-                        <CheckBox Content="Создать ярлык в меню «Пуск»" Style="{StaticResource CyberCheckBoxStyle}"
-                                  IsChecked="{Binding CreateStartMenuShortcut}"/>
-                    </StackPanel>
-
-                    <!-- Action Button -->
-                    <Grid Grid.Row="3" VerticalAlignment="Bottom">
-                        <Button Height="44" Cursor="Hand" Command="{Binding StartInstallationCommand}">
+                        <!-- Primary Action Button -->
+                        <Button Grid.Row="6" Height="44" Cursor="Hand" Command="{Binding StartInstallationCommand}">
                             <Button.Template>
                                 <ControlTemplate TargetType="Button">
-                                    <Border x:Name="b" Background="{StaticResource AccentGradientBrush}" CornerRadius="8">
+                                    <Border x:Name="b" Background="{StaticResource AccentGradientBrush}" CornerRadius="9">
                                         <Border.Effect>
-                                            <DropShadowEffect Color="#00FF88" BlurRadius="25" Opacity="0.35" ShadowDepth="0"/>
+                                            <DropShadowEffect Color="#00FF88" BlurRadius="22" Opacity="0.32" ShadowDepth="0"/>
                                         </Border.Effect>
-                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
-                                            <Path Data="{StaticResource IconPlayGeometry}" Fill="#0A0A0A" Width="12" Height="12" Stretch="Uniform" Margin="0,0,8,0" VerticalAlignment="Center"/>
-                                            <TextBlock Text="УСТАНОВИТЬ ЛАУНЧЕР" FontSize="13" FontWeight="Bold" Foreground="#0A0A0A" VerticalAlignment="Center"/>
-                                        </StackPanel>
+                                        <Grid HorizontalAlignment="Center" VerticalAlignment="Center">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="8"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <Viewbox Grid.Column="0" Width="13" Height="13" VerticalAlignment="Center">
+                                                <Canvas Width="24" Height="24">
+                                                    <Path Data="{StaticResource IconPlayGeometry}" Fill="#0A0A0A"/>
+                                                </Canvas>
+                                            </Viewbox>
+                                            <TextBlock Grid.Column="2" Text="УСТАНОВИТЬ ЛАУНЧЕР" FontSize="13" FontWeight="Black" Foreground="#0A0A0A" VerticalAlignment="Center"/>
+                                        </Grid>
                                     </Border>
                                     <ControlTemplate.Triggers>
                                         <Trigger Property="IsMouseOver" Value="True">
-                                            <Setter TargetName="b" Property="Opacity" Value="0.9"/>
+                                            <Setter TargetName="b" Property="Opacity" Value="0.92"/>
                                         </Trigger>
                                         <Trigger Property="IsEnabled" Value="False">
                                             <Setter TargetName="b" Property="Opacity" Value="0.4"/>
@@ -173,111 +270,209 @@
                             </Button.Template>
                         </Button>
                     </Grid>
-                </Grid>
+                </Border>
 
                 <!-- STEP 2: INSTALLING PROGRESS VIEW -->
-                <Grid Grid.Row="1" Margin="40,40,40,30" VerticalAlignment="Center"
+                <Grid Grid.Row="1" Margin="32" VerticalAlignment="Center"
                       Visibility="{Binding IsInstallingStep, Converter={StaticResource BooleanToVisibilityConverter}}">
-                    <StackPanel HorizontalAlignment="Center" Width="520">
-                        <Border Background="{StaticResource AccentDimBrush}" BorderBrush="#3500FF88" BorderThickness="1" CornerRadius="24" Width="48" Height="48" HorizontalAlignment="Center" Margin="0,0,0,16">
-                            <Path Data="{StaticResource IconSparklesGeometry}" Fill="{StaticResource AccentBrush}" Width="22" Height="22" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                        </Border>
+                    <Border Background="#6E080B12" BorderBrush="#2800FF88" BorderThickness="1" CornerRadius="14" Padding="28" MaxWidth="540">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="14"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="6"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="20"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="8"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
 
-                        <TextBlock Text="{Binding InstallTitle}" FontSize="20" FontWeight="Bold" Foreground="#FFFFFF" HorizontalAlignment="Center" Margin="0,0,0,6"/>
-                        <TextBlock Text="Распаковка файлов и регистрация клиента в Windows..." FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" HorizontalAlignment="Center" Margin="0,0,0,24"/>
+                            <Border Grid.Row="0" Background="{StaticResource AccentDimBrush}" BorderBrush="#4000FF88" BorderThickness="1" CornerRadius="24" Width="48" Height="48" HorizontalAlignment="Center">
+                                <Viewbox Width="22" Height="22" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                    <Canvas Width="24" Height="24">
+                                        <Path Data="{StaticResource IconSparklesGeometry}" Fill="{StaticResource AccentBrush}"/>
+                                    </Canvas>
+                                </Viewbox>
+                            </Border>
 
-                        <!-- Progress Bar -->
-                        <ProgressBar Style="{StaticResource CyberProgressBarStyle}" Value="{Binding ProgressPercent}" Maximum="100" Margin="0,0,0,8"/>
+                            <TextBlock Grid.Row="2" Text="{Binding InstallTitle}" FontSize="20" FontWeight="Bold" Foreground="#F8FAFC" HorizontalAlignment="Center"/>
+                            <TextBlock Grid.Row="4" Text="Распаковка файлов и настройка локального хранилища модов..." FontSize="12" Foreground="#CBD5E1" HorizontalAlignment="Center"/>
 
-                        <Grid Margin="0,4,0,0">
-                            <TextBlock Text="{Binding ProgressStatus}" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" HorizontalAlignment="Left" TextTrimming="CharacterEllipsis" MaxWidth="440"/>
-                            <TextBlock Text="{Binding ProgressPercent, StringFormat='{}{0}%'}" FontSize="11" FontWeight="Bold" Foreground="{StaticResource AccentBrush}" HorizontalAlignment="Right"/>
+                            <ProgressBar Grid.Row="6" Style="{StaticResource CyberProgressBarStyle}" Value="{Binding ProgressPercent}" Maximum="100"/>
+
+                            <Grid Grid.Row="8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="10"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0" Text="{Binding ProgressStatus}" FontSize="11.5" Foreground="#CBD5E1" TextTrimming="CharacterEllipsis"/>
+                                <TextBlock Grid.Column="2" Text="{Binding ProgressPercent, StringFormat='{}{0}%'}" FontSize="11.5" FontWeight="Bold" Foreground="{StaticResource AccentBrush}"/>
+                            </Grid>
                         </Grid>
-                    </StackPanel>
+                    </Border>
                 </Grid>
 
                 <!-- STEP 3: FINISHED VIEW -->
-                <Grid Grid.Row="1" Margin="40,30,40,30" VerticalAlignment="Center"
+                <Grid Grid.Row="1" Margin="32" VerticalAlignment="Center"
                       Visibility="{Binding IsFinishedStep, Converter={StaticResource BooleanToVisibilityConverter}}">
-                    <StackPanel HorizontalAlignment="Center" Width="520">
-                        <Border Background="{StaticResource AccentDimBrush}" BorderBrush="#4000FF88" BorderThickness="1" CornerRadius="28" Width="56" Height="56" HorizontalAlignment="Center" Margin="0,0,0,16">
-                            <Path Data="{StaticResource IconCheckGeometry}" Stroke="{StaticResource AccentBrush}" StrokeThickness="2.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="24" Height="24" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                        </Border>
+                    <Border Background="#6E080B12" BorderBrush="#3000FF88" BorderThickness="1" CornerRadius="14" Padding="28" MaxWidth="540">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="14"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="6"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="18"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="20"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
 
-                        <TextBlock Text="{Binding FinishedTitle}" FontSize="22" FontWeight="Bold" Foreground="#FFFFFF" HorizontalAlignment="Center" Margin="0,0,0,6"/>
-                        <TextBlock Text="{Binding FinishedDescription}" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" HorizontalAlignment="Center" Margin="0,0,0,24"/>
+                            <Border Grid.Row="0" Background="{StaticResource AccentDimBrush}" BorderBrush="#4800FF88" BorderThickness="1" CornerRadius="28" Width="54" Height="54" HorizontalAlignment="Center">
+                                <Viewbox Width="24" Height="24" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                    <Canvas Width="24" Height="24">
+                                        <Path Data="{StaticResource IconCheckGeometry}" Stroke="{StaticResource AccentBrush}" StrokeThickness="2.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+                                    </Canvas>
+                                </Viewbox>
+                            </Border>
 
-                        <Border Background="#0E121A" BorderBrush="#20FFFFFF" BorderThickness="1" CornerRadius="8" Padding="14,10" Margin="0,0,0,24"
-                                Visibility="{Binding IsFinishedInstall, Converter={StaticResource BooleanToVisibilityConverter}}">
-                            <StackPanel>
-                                <TextBlock Text="Папка установки:" FontSize="10" Foreground="{StaticResource TextTertiaryBrush}"/>
-                                <TextBlock Text="{Binding InstalledPath}" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource AccentBrush}" Margin="0,2,0,0"/>
-                            </StackPanel>
-                        </Border>
+                            <TextBlock Grid.Row="2" Text="{Binding FinishedTitle}" FontSize="21" FontWeight="Bold" Foreground="#F8FAFC" HorizontalAlignment="Center"/>
+                            <TextBlock Grid.Row="4" Text="{Binding FinishedDescription}" FontSize="12" Foreground="#CBD5E1" HorizontalAlignment="Center" TextWrapping="Wrap"/>
 
-                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                            <Button Width="220" Height="42" Cursor="Hand" Command="{Binding LaunchAppCommand}" Margin="0,0,12,0"
+                            <Border Grid.Row="6" Background="#6605080E" BorderBrush="#24FFFFFF" BorderThickness="1" CornerRadius="8" Padding="14,10"
                                     Visibility="{Binding IsFinishedInstall, Converter={StaticResource BooleanToVisibilityConverter}}">
-                                <Button.Template>
-                                    <ControlTemplate TargetType="Button">
-                                        <Border x:Name="b" Background="{StaticResource AccentGradientBrush}" CornerRadius="8">
-                                            <Border.Effect>
-                                                <DropShadowEffect Color="#00FF88" BlurRadius="20" Opacity="0.35" ShadowDepth="0"/>
-                                            </Border.Effect>
-                                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
-                                                <Path Data="{StaticResource IconPlayGeometry}" Fill="#0A0A0A" Width="12" Height="12" Stretch="Uniform" Margin="0,0,8,0" VerticalAlignment="Center"/>
-                                                <TextBlock Text="ЗАПУСТИТЬ ЛАУНЧЕР" FontSize="12" FontWeight="Bold" Foreground="#0A0A0A" VerticalAlignment="Center"/>
-                                            </StackPanel>
-                                        </Border>
-                                    </ControlTemplate>
-                                </Button.Template>
-                            </Button>
+                                <Grid>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="3"/>
+                                        <RowDefinition Height="Auto"/>
+                                    </Grid.RowDefinitions>
+                                    <TextBlock Grid.Row="0" Text="Папка установки и хранилища модов:" FontSize="10.5" Foreground="#94A3B8"/>
+                                    <TextBlock Grid.Row="2" Text="{Binding InstalledPath}" FontSize="11.5" FontWeight="SemiBold" Foreground="#5CFFAF" TextWrapping="Wrap"/>
+                                </Grid>
+                            </Border>
 
-                            <Button Width="110" Height="42" Cursor="Hand" Command="{Binding CloseCommand}">
-                                <Button.Template>
-                                    <ControlTemplate TargetType="Button">
-                                        <Border Background="Transparent" BorderBrush="#35FFFFFF" BorderThickness="1" CornerRadius="8">
-                                            <TextBlock Text="Закрыть" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                        </Border>
-                                    </ControlTemplate>
-                                </Button.Template>
-                            </Button>
-                        </StackPanel>
-                    </StackPanel>
+                            <Grid Grid.Row="8" HorizontalAlignment="Center">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="12"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+
+                                <Button Grid.Column="0" Width="220" Height="42" Cursor="Hand" Command="{Binding LaunchAppCommand}"
+                                        Visibility="{Binding IsFinishedInstall, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                    <Button.Template>
+                                        <ControlTemplate TargetType="Button">
+                                            <Border x:Name="b" Background="{StaticResource AccentGradientBrush}" CornerRadius="8">
+                                                <Border.Effect>
+                                                    <DropShadowEffect Color="#00FF88" BlurRadius="20" Opacity="0.32" ShadowDepth="0"/>
+                                                </Border.Effect>
+                                                <Grid HorizontalAlignment="Center" VerticalAlignment="Center">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="Auto"/>
+                                                        <ColumnDefinition Width="8"/>
+                                                        <ColumnDefinition Width="Auto"/>
+                                                    </Grid.ColumnDefinitions>
+                                                    <Viewbox Grid.Column="0" Width="12" Height="12" VerticalAlignment="Center">
+                                                        <Canvas Width="24" Height="24">
+                                                            <Path Data="{StaticResource IconPlayGeometry}" Fill="#0A0A0A"/>
+                                                        </Canvas>
+                                                    </Viewbox>
+                                                    <TextBlock Grid.Column="2" Text="ЗАПУСТИТЬ ЛАУНЧЕР" FontSize="12" FontWeight="Black" Foreground="#0A0A0A" VerticalAlignment="Center"/>
+                                                </Grid>
+                                            </Border>
+                                        </ControlTemplate>
+                                    </Button.Template>
+                                </Button>
+
+                                <Button Grid.Column="2" Width="116" Height="42" Cursor="Hand" Command="{Binding CloseCommand}">
+                                    <Button.Template>
+                                        <ControlTemplate TargetType="Button">
+                                            <Border x:Name="b" Background="Transparent" BorderBrush="#40FFFFFF" BorderThickness="1" CornerRadius="8">
+                                                <TextBlock Text="Закрыть" FontSize="12" FontWeight="SemiBold" Foreground="#CBD5E1" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                            </Border>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="b" Property="Background" Value="#16FFFFFF"/>
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Button.Template>
+                                </Button>
+                            </Grid>
+                        </Grid>
+                    </Border>
                 </Grid>
 
                 <!-- STEP 4: UNINSTALL VIEW -->
-                <Grid Grid.Row="1" Margin="40,30,40,30" VerticalAlignment="Center"
+                <Grid Grid.Row="1" Margin="32" VerticalAlignment="Center"
                       Visibility="{Binding IsUninstallStep, Converter={StaticResource BooleanToVisibilityConverter}}">
-                    <StackPanel HorizontalAlignment="Center" Width="520">
-                        <Border Background="#25FF4757" BorderBrush="#40FF4757" BorderThickness="1" CornerRadius="28" Width="56" Height="56" HorizontalAlignment="Center" Margin="0,0,0,16">
-                            <Path Data="{StaticResource IconWinCloseGeometry}" Stroke="{StaticResource DangerBrush}" StrokeThickness="2.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="22" Height="22" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                        </Border>
+                    <Border Background="#6E080B12" BorderBrush="#35FF4757" BorderThickness="1" CornerRadius="14" Padding="28" MaxWidth="540">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="14"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="6"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="22"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
 
-                        <TextBlock Text="Удаление AMURKA PVE Launcher" FontSize="22" FontWeight="Bold" Foreground="#FFFFFF" HorizontalAlignment="Center" Margin="0,0,0,6"/>
-                        <TextBlock Text="Вы действительно хотите удалить AMURKA PVE Launcher с вашего компьютера?" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" HorizontalAlignment="Center" Margin="0,0,0,24"/>
+                            <Border Grid.Row="0" Background="#25FF4757" BorderBrush="#48FF4757" BorderThickness="1" CornerRadius="28" Width="54" Height="54" HorizontalAlignment="Center">
+                                <Viewbox Width="20" Height="20" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                    <Canvas Width="10" Height="10">
+                                        <Path Data="{StaticResource IconWinCloseGeometry}" Stroke="#FF8590" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                                    </Canvas>
+                                </Viewbox>
+                            </Border>
 
-                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                            <Button Width="160" Height="42" Cursor="Hand" Command="{Binding ConfirmUninstallCommand}" Margin="0,0,12,0">
-                                <Button.Template>
-                                    <ControlTemplate TargetType="Button">
-                                        <Border Background="{StaticResource DangerBrush}" CornerRadius="8">
-                                            <TextBlock Text="Да, удалить" FontSize="12" FontWeight="Bold" Foreground="#FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                        </Border>
-                                    </ControlTemplate>
-                                </Button.Template>
-                            </Button>
-                            <Button Width="110" Height="42" Cursor="Hand" Command="{Binding CloseCommand}">
-                                <Button.Template>
-                                    <ControlTemplate TargetType="Button">
-                                        <Border Background="Transparent" BorderBrush="#35FFFFFF" BorderThickness="1" CornerRadius="8">
-                                            <TextBlock Text="Отмена" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                        </Border>
-                                    </ControlTemplate>
-                                </Button.Template>
-                            </Button>
-                        </StackPanel>
-                    </StackPanel>
+                            <TextBlock Grid.Row="2" Text="Удаление AMURKA PVE Launcher" FontSize="20" FontWeight="Bold" Foreground="#F8FAFC" HorizontalAlignment="Center"/>
+                            <TextBlock Grid.Row="4" Text="Вы действительно хотите удалить AMURKA PVE Launcher?" FontSize="12" Foreground="#CBD5E1" HorizontalAlignment="Center" TextWrapping="Wrap"/>
+
+                            <Grid Grid.Row="6" HorizontalAlignment="Center">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="12"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+
+                                <Button Grid.Column="0" Width="160" Height="42" Cursor="Hand" Command="{Binding ConfirmUninstallCommand}">
+                                    <Button.Template>
+                                        <ControlTemplate TargetType="Button">
+                                            <Border x:Name="b" Background="{StaticResource DangerBrush}" CornerRadius="8">
+                                                <TextBlock Text="Да, удалить" FontSize="12" FontWeight="Bold" Foreground="#FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                            </Border>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="b" Property="Opacity" Value="0.9"/>
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Button.Template>
+                                </Button>
+
+                                <Button Grid.Column="2" Width="116" Height="42" Cursor="Hand" Command="{Binding CloseCommand}">
+                                    <Button.Template>
+                                        <ControlTemplate TargetType="Button">
+                                            <Border x:Name="b" Background="Transparent" BorderBrush="#40FFFFFF" BorderThickness="1" CornerRadius="8">
+                                                <TextBlock Text="Отмена" FontSize="12" FontWeight="SemiBold" Foreground="#CBD5E1" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                            </Border>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="b" Property="Background" Value="#16FFFFFF"/>
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Button.Template>
+                                </Button>
+                            </Grid>
+                        </Grid>
+                    </Border>
                 </Grid>
             </Grid>
         </Grid>

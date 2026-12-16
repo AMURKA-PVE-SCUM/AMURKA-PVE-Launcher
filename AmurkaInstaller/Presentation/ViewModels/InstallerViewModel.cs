@@ -73,7 +73,7 @@ public sealed partial class InstallerViewModel : ObservableObject
     private string _finishedTitle = "Установка успешно завершена!";
 
     [ObservableProperty]
-    private string _finishedDescription = "AMURKA PVE Launcher готов к работе и запуску.";
+    private string _finishedDescription = "AMURKA PVE Launcher установлен и готов к запуску.";
 
     [ObservableProperty]
     private string _installedPath = string.Empty;
@@ -207,6 +207,16 @@ public sealed partial class InstallerViewModel : ObservableObject
             return;
         }
 
+        // Гарантируем создание локального хранилища модов modstorage в папке установки лаунчера (без удаления старых модов при обновлении)
+        try
+        {
+            Directory.CreateDirectory(Path.Combine(targetDir, "modstorage"));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _logger?.LogWarning(ex, "Не удалось предварительно создать папку modstorage в '{TargetDir}'.", targetDir);
+        }
+
         // Регистрация в реестре
         _registryService.RegisterInstallation(targetDir, AppVersion);
 
@@ -229,7 +239,7 @@ public sealed partial class InstallerViewModel : ObservableObject
 
         InstalledPath = targetDir;
         FinishedTitle = "Установка успешно завершена!";
-        FinishedDescription = "AMURKA PVE Launcher готов к работе и запуску.";
+        FinishedDescription = "AMURKA PVE Launcher установлен и готов к запуску.";
         IsFinishedInstall = true;
         CurrentStep = InstallerStep.Finished;
     }
@@ -276,7 +286,7 @@ public sealed partial class InstallerViewModel : ObservableObject
             await Task.Delay(400);
 
             FinishedTitle = "Удаление завершено";
-            FinishedDescription = "AMURKA PVE Launcher успешно удален с вашего компьютера.";
+            FinishedDescription = "AMURKA PVE Launcher успешно удалён.";
             IsFinishedInstall = false;
             CurrentStep = InstallerStep.Finished;
         }

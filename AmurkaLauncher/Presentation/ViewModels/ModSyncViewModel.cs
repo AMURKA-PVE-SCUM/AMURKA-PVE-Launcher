@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Amurka.Shared.Core.Formatting;
 using AmurkaLauncher.Core.Domain.Results;
 using AmurkaLauncher.Core.Domain.ValueObjects;
 using AmurkaLauncher.Infrastructure.Abstractions;
@@ -23,7 +24,12 @@ public sealed partial class ModSyncViewModel : ViewModelBase
     private int _availableCount;
 
     [ObservableProperty]
+    private int _storageCount;
+
+    [ObservableProperty]
     private int _installedCount;
+
+    public string CurrentCatalogFingerprint { get; private set; } = string.Empty;
 
     [ObservableProperty]
     private bool _isSyncBannerVisible;
@@ -42,6 +48,15 @@ public sealed partial class ModSyncViewModel : ViewModelBase
 
     [ObservableProperty]
     private double _downloadProgressPercent;
+
+    [ObservableProperty]
+    private string _downloadCurrentFile = string.Empty;
+
+    [ObservableProperty]
+    private string _downloadStageText = string.Empty;
+
+    [ObservableProperty]
+    private string _downloadBytesSummary = string.Empty;
 
     [ObservableProperty]
     private string _downloadProgressLabel = string.Empty;
@@ -64,7 +79,7 @@ public sealed partial class ModSyncViewModel : ViewModelBase
 
     public List<ModItem> AvailableMods => _availableMods;
 
-    public async Task<bool> LoadCatalogAsync(ModsPath modsPath, CancellationToken ct = default)
+    public async Task<bool> LoadCatalogAsync(ModsPath modsPath, ModStoragePath storagePath, CancellationToken ct = default)
     {
         if (IsDownloading || IsLoadingCatalog) return false;
 
@@ -74,11 +89,57 @@ public sealed partial class ModSyncViewModel : ViewModelBase
         try
         {
             _availableMods = await _catalogRepository.FetchAvailableModsAsync(null, ct);
+            CurrentCatalogFingerprint = Services.ModManagerService.ComputeCatalogFingerprint(_availableMods);
+
+            if (!storagePath.IsEmpty)
+            {
+                await _modSyncEngine.RefreshStorageStateAsync(_availableMods, storagePath, ct);
+            }
+            else
+            {
+                foreach (var mod in _availableMods) mod.IsInStorage = false;
+            }
 
             if (!modsPath.IsEmpty)
             {
                 await _modSyncEngine.RefreshInstalledStateAsync(_availableMods, modsPath, ct);
                 _obsoleteMods = await _modSyncEngine.FindObsoleteModsAsync(_availableMods, modsPath, ct);
+
+                if (!_processSupervisor.IsGameRunning() && !storagePath.IsEmpty &&
+                    _modSyncEngine.HasModsToMigrateFromGame(_availableMods, modsPath))
+                {
+                    IsDownloading = true;
+                    try
+                    {
+                        var migrationProgress = CreateProgressReporter("Перенос модов в хранилище", "Перенос модов");
+                        var migrationResult = await _modSyncEngine.RecallModsToStorageAsync(
+                            _availableMods,
+                            storagePath,
+                            modsPath,
+                            migrationProgress,
+                            ct);
+
+                        await _modSyncEngine.RefreshStorageStateAsync(_availableMods, storagePath, ct);
+                        await _modSyncEngine.RefreshInstalledStateAsync(_availableMods, modsPath, ct);
+                        _obsoleteMods = await _modSyncEngine.FindObsoleteModsAsync(_availableMods, modsPath, ct);
+
+                        if (migrationResult.IsFailure)
+                        {
+                            ToastRequested?.Invoke($"Не удалось перенести моды в хранилище: {migrationResult.Error}", true);
+                        }
+                        else if (migrationResult.Value.movedBack > 0)
+                        {
+                            ToastRequested?.Invoke($"Перенесено в хранилище: {RussianTextFormatter.ModsCount(migrationResult.Value.movedBack)}", false);
+                        }
+                    }
+                    finally
+                    {
+                        IsDownloading = false;
+                        DownloadCurrentFile = string.Empty;
+                        DownloadStageText = string.Empty;
+                        DownloadBytesSummary = string.Empty;
+                    }
+                }
             }
             else
             {
@@ -87,12 +148,26 @@ public sealed partial class ModSyncViewModel : ViewModelBase
             }
 
             UpdateCounts();
-            RefreshBanner(modsPath);
+            RefreshBanner(modsPath, storagePath);
             return true;
         }
         catch (Exception ex)
         {
             _logger?.LogError(ex, "Ошибка загрузки каталога модов.");
+
+            if (!_processSupervisor.IsGameRunning() && !storagePath.IsEmpty && !modsPath.IsEmpty &&
+                _modSyncEngine.HasModsToMigrateFromGame([], modsPath))
+            {
+                try
+                {
+                    await _modSyncEngine.RecallModsToStorageAsync([], storagePath, modsPath, null, ct);
+                }
+                catch (Exception recallEx)
+                {
+                    _logger?.LogWarning(recallEx, "Не удалось выполнить офлайн-возврат модов в хранилище.");
+                }
+            }
+
             StatusChanged?.Invoke($"Ошибка: {ex.Message}", false);
             ToastRequested?.Invoke("Не удалось загрузить список модов", true);
             return false;
@@ -107,74 +182,97 @@ public sealed partial class ModSyncViewModel : ViewModelBase
     public void UpdateCounts()
     {
         AvailableCount = _availableMods.Count;
+        // СКАЧАНО включает моды в modstorage и временно перемещённые в ~mods во время игры
+        StorageCount = _availableMods.Count(m => m.IsInStorage || m.IsInstalled);
         InstalledCount = _availableMods.Count(m => m.IsInstalled);
     }
 
-    public void RefreshBanner(ModsPath modsPath)
+    public void RefreshBanner(ModsPath modsPath, ModStoragePath storagePath)
     {
         if (_availableMods.Count == 0) return;
+
+        if (storagePath.IsEmpty)
+        {
+            SyncBannerTitle = "Хранилище модов недоступно";
+            SyncBannerDescription = "Не удалось подготовить локальную папку для хранения модов.";
+            StatusChanged?.Invoke("Ошибка локального хранилища модов", false);
+            IsSyncBannerVisible = true;
+            return;
+        }
+
+        int missingCount = _availableMods.Count(m => !m.IsInStorage && !m.IsInstalled);
+        var extraInStorage = _modSyncEngine.FindUntrackedOrObsoleteStorageFiles(_availableMods, storagePath);
+
+        if (missingCount > 0 || extraInStorage.Count > 0)
+        {
+            long missingBytes = _availableMods.Where(m => !m.IsInStorage && !m.IsInstalled).Sum(m => Math.Max(0, m.Size));
+            SyncBannerTitle = "Доступны обновления модов на Яндекс Диске";
+            if (extraInStorage.Count > 0)
+            {
+                SyncBannerDescription = $"К загрузке: {RussianTextFormatter.ModsCount(missingCount)} ({RussianTextFormatter.FormatBytes(missingBytes)}) · Устаревших: {extraInStorage.Count}";
+            }
+            else if (missingCount == _availableMods.Count)
+            {
+                SyncBannerDescription = $"Готово к загрузке: {RussianTextFormatter.ModsCount(missingCount)} ({RussianTextFormatter.FormatBytes(missingBytes)})";
+            }
+            else
+            {
+                SyncBannerDescription = $"Необходимо скачать: {missingCount} из {_availableMods.Count} ({RussianTextFormatter.FormatBytes(missingBytes)})";
+            }
+            StatusChanged?.Invoke(
+                missingCount == _availableMods.Count
+                    ? $"Требуется скачать {RussianTextFormatter.ModsCount(missingCount)}"
+                    : $"Требуется обновить {RussianTextFormatter.ModsCount(missingCount)} из {_availableMods.Count}",
+                false);
+            IsSyncBannerVisible = true;
+            return;
+        }
 
         if (modsPath.IsEmpty)
         {
             SyncBannerTitle = "Укажите путь к папке SCUM";
-            SyncBannerDescription = $"Доступно {_availableMods.Count} актуальных модов. Укажите папку с игрой в настройках.";
+            SyncBannerDescription = $"Скачаны все моды ({RussianTextFormatter.ModsCount(_availableMods.Count)}). Укажите папку с игрой SCUM.";
             StatusChanged?.Invoke("Укажите путь к игре в настройках", false);
             IsSyncBannerVisible = true;
             return;
         }
 
-        int missingCount = _availableMods.Count(m => !m.IsInstalled);
-        var untracked = _modSyncEngine.FindUntrackedOrObsoleteFiles(_availableMods, modsPath);
-        var extraFileNames = new HashSet<string>(_obsoleteMods.Select(m => m.Name), StringComparer.OrdinalIgnoreCase);
-        foreach (var file in untracked) extraFileNames.Add(file);
-        int extraCount = extraFileNames.Count;
-
-        if (missingCount == 0 && extraCount == 0)
-        {
-            IsSyncBannerVisible = false;
-            StatusChanged?.Invoke("Моды синхронизированы с Яндекс Диском", true);
-            return;
-        }
-
-        if (missingCount > 0 && extraCount > 0)
-        {
-            SyncBannerTitle = "Требуется синхронизация модификаций";
-            SyncBannerDescription = $"Скачать с Яндекс Диска: {missingCount} · Удалить сторонних: {extraCount}";
-            StatusChanged?.Invoke($"Требуется синхронизация ({missingCount} из {_availableMods.Count})", false);
-        }
-        else if (missingCount > 0)
-        {
-            SyncBannerTitle = "Доступны обновления модификаций";
-            SyncBannerDescription = $"Необходимо скачать с Яндекс Диска: {missingCount} из {_availableMods.Count} модов";
-            StatusChanged?.Invoke($"Требуется скачать: {missingCount} из {_availableMods.Count}", false);
-        }
-        else
-        {
-            SyncBannerTitle = "Обнаружены сторонние файлы";
-            SyncBannerDescription = $"В папке найдено {extraCount} файлов не с Яндекс Диска";
-            StatusChanged?.Invoke($"Лишних файлов в папке: {extraCount}", false);
-        }
-
-        IsSyncBannerVisible = true;
+        IsSyncBannerVisible = false;
+        StatusChanged?.Invoke(
+            _processSupervisor.IsGameRunning()
+                ? "SCUM запущен · моды активны"
+                : "Моды скачаны и готовы к запуску игры",
+            true);
     }
 
-    public async Task<(bool isSynced, List<ModItem> missing, List<string> obsolete)> CheckSyncStatusAsync(ModsPath modsPath, CancellationToken ct = default)
+    public async Task<(bool isStorageSynced, List<ModItem> missingForStorage)> CheckSyncStatusAsync(
+        ModsPath modsPath,
+        ModStoragePath storagePath,
+        CancellationToken ct = default)
     {
-        if (modsPath.IsEmpty || _availableMods.Count == 0)
+        if (storagePath.IsEmpty || _availableMods.Count == 0)
         {
-            return (false, _availableMods, []);
+            return (false, _availableMods);
         }
 
-        return await _modSyncEngine.CheckSynchronizationAsync(_availableMods, modsPath, ct);
+        await _modSyncEngine.RefreshStorageStateAsync(_availableMods, storagePath, ct);
+        if (!modsPath.IsEmpty)
+        {
+            await _modSyncEngine.RefreshInstalledStateAsync(_availableMods, modsPath, ct);
+        }
+
+        var missing = _availableMods.Where(m => !m.IsInStorage && !m.IsInstalled).ToList();
+        var extra = _modSyncEngine.FindUntrackedOrObsoleteStorageFiles(_availableMods, storagePath);
+        return (missing.Count == 0 && extra.Count == 0, missing);
     }
 
-    public async Task<bool> SynchronizeAsync(ModsPath modsPath, CancellationToken ct = default)
+    public async Task<bool> SynchronizeAsync(ModsPath modsPath, ModStoragePath storagePath, CancellationToken ct = default)
     {
         if (IsDownloading || IsLoadingCatalog) return false;
 
-        if (modsPath.IsEmpty)
+        if (storagePath.IsEmpty)
         {
-            ToastRequested?.Invoke("Укажите папку модов", true);
+            ToastRequested?.Invoke("Не удалось подготовить папку modstorage", true);
             return false;
         }
 
@@ -184,85 +282,72 @@ public sealed partial class ModSyncViewModel : ViewModelBase
             return false;
         }
 
-        await _modSyncEngine.RefreshInstalledStateAsync(_availableMods, modsPath, ct);
-        var missingOrCorrupt = _availableMods.Where(m => !m.IsInstalled).ToList();
-        var untracked = _modSyncEngine.FindUntrackedOrObsoleteFiles(_availableMods, modsPath);
-
-        if (missingOrCorrupt.Count == 0 && untracked.Count == 0)
-        {
-            ToastRequested?.Invoke("Моды полностью синхронизированы", false);
-            StatusChanged?.Invoke("Моды полностью синхронизированы", true);
-            RefreshBanner(modsPath);
-            return true;
-        }
-
         IsDownloading = true;
-        int success = 0;
+        int downloaded = 0;
         int errors = 0;
-        int removed = 0;
+        int storageRemoved = 0;
 
         try
         {
-            var progress = new Progress<SyncProgressReport>(report =>
+            if (_availableMods.Count == 0)
             {
-                RunOnUi(() =>
-                {
-                    DownloadProgressPercent = report.Percent;
-                    DownloadProgressLabel = $"{report.CurrentFile} — {FormatBytes(report.DownloadedBytes)} / {FormatBytes(report.TotalBytes)}";
-                    StatusChanged?.Invoke($"Загрузка с Яндекс Диска: {report.CurrentFile} ({report.Percent}%)", true);
-                });
-            });
+                _availableMods = await _catalogRepository.FetchAvailableModsAsync(null, ct);
+                CurrentCatalogFingerprint = Services.ModManagerService.ComputeCatalogFingerprint(_availableMods);
+            }
 
-            if (missingOrCorrupt.Count > 0)
+            if (!modsPath.IsEmpty)
             {
-                var downloadResult = await _modSyncEngine.DownloadAllModsAsync(missingOrCorrupt, modsPath, progress, ct);
+                await _modSyncEngine.RecallModsToStorageAsync(_availableMods, storagePath, modsPath, null, ct);
+            }
+
+            await _modSyncEngine.RefreshStorageStateAsync(_availableMods, storagePath, ct);
+            var missingInStorage = _availableMods.Where(m => !m.IsInStorage).ToList();
+
+            var downloadProgress = CreateProgressReporter("Загрузка в хранилище", "Загрузка модов");
+
+            if (missingInStorage.Count > 0)
+            {
+                var downloadResult = await _modSyncEngine.DownloadToStorageAsync(missingInStorage, storagePath, downloadProgress, ct);
                 if (downloadResult.IsSuccess)
                 {
-                    success = downloadResult.Value.success;
+                    downloaded = downloadResult.Value.success;
                     errors = downloadResult.Value.errors;
                 }
                 else
                 {
-                    errors = missingOrCorrupt.Count;
+                    errors = missingInStorage.Count;
                 }
             }
 
             if (errors == 0)
             {
-                removed = await _modSyncEngine.RemoveObsoleteAndUntrackedModsAsync(_availableMods, modsPath, ct);
+                storageRemoved = await _modSyncEngine.RemoveObsoleteFromStorageAsync(_availableMods, storagePath, ct);
+                await _modSyncEngine.RefreshStorageStateAsync(_availableMods, storagePath, ct);
             }
 
-            await _modSyncEngine.RefreshInstalledStateAsync(_availableMods, modsPath, ct);
-            _obsoleteMods = await _modSyncEngine.FindObsoleteModsAsync(_availableMods, modsPath, ct);
-
             UpdateCounts();
-            RefreshBanner(modsPath);
+            RefreshBanner(modsPath, storagePath);
 
             if (errors > 0)
             {
-                ToastRequested?.Invoke($"Не удалось обновить моды. Ошибок: {errors}. Повторите загрузку.", true);
-                StatusChanged?.Invoke("Обновление модов не завершено", false);
+                ToastRequested?.Invoke($"Не удалось завершить обновление: {RussianTextFormatter.ErrorsCount(errors)}. Повторите попытку.", true);
+                StatusChanged?.Invoke("Загрузка модов не завершена", false);
                 return false;
             }
-            else if (success > 0 && removed > 0)
+
+            int totalChanges = downloaded + storageRemoved;
+            if (totalChanges == 0)
             {
-                ToastRequested?.Invoke($"Синхронизация завершена: скачано {success}, удалено лишних {removed}", false);
-                StatusChanged?.Invoke($"Синхронизировано (+{success}, -{removed})", true);
-            }
-            else if (success > 0)
-            {
-                ToastRequested?.Invoke($"Синхронизация завершена: скачано {success}", false);
-                StatusChanged?.Invoke($"Скачано модов: {success}", true);
-            }
-            else if (removed > 0)
-            {
-                ToastRequested?.Invoke($"Папка очищена: удалено лишних файлов: {removed}", false);
-                StatusChanged?.Invoke($"Удалено лишних файлов: {removed}", true);
+                ToastRequested?.Invoke("Все моды уже скачаны и актуальны", false);
+                StatusChanged?.Invoke("Моды скачаны и готовы к запуску игры", true);
             }
             else
             {
-                ToastRequested?.Invoke("Моды полностью синхронизированы с Яндекс Диском", false);
-                StatusChanged?.Invoke("Моды полностью синхронизированы с Яндекс Диском", true);
+                string toast = storageRemoved > 0
+                    ? $"Синхронизация завершена: скачано {RussianTextFormatter.ModsCount(downloaded)}, удалено устаревших: {storageRemoved}"
+                    : $"Синхронизация завершена: скачано {RussianTextFormatter.ModsCount(downloaded)}";
+                ToastRequested?.Invoke(toast, false);
+                StatusChanged?.Invoke($"Моды обновлены (+{downloaded}, -{storageRemoved})", true);
             }
 
             return true;
@@ -277,11 +362,130 @@ public sealed partial class ModSyncViewModel : ViewModelBase
         finally
         {
             IsDownloading = false;
+            DownloadCurrentFile = string.Empty;
+            DownloadStageText = string.Empty;
+            DownloadBytesSummary = string.Empty;
             _ = Task.Delay(500, CancellationToken.None).ContinueWith(_ => Amurka.Shared.Platform.MemoryOptimizer.TrimWorkingSet(), TaskScheduler.Default);
         }
     }
 
-    public async Task DeleteAllModsAsync(ModsPath modsPath)
+    public async Task<bool> ActivateModsForGameAsync(ModsPath modsPath, ModStoragePath storagePath, CancellationToken ct = default)
+    {
+        if (IsDownloading || IsLoadingCatalog) return false;
+        if (storagePath.IsEmpty || modsPath.IsEmpty) return false;
+
+        RunOnUi(() => IsDownloading = true);
+        try
+        {
+            var moveProgress = CreateProgressReporter("Перемещение в ~mods", "Подготовка модов");
+            var result = await _modSyncEngine.MoveStorageToModsAsync(_availableMods, storagePath, modsPath, moveProgress, ct);
+            if (result.IsFailure)
+            {
+                if (!_processSupervisor.IsGameRunning())
+                {
+                    try
+                    {
+                        await _modSyncEngine.RecallModsToStorageAsync(_availableMods, storagePath, modsPath, null, CancellationToken.None);
+                    }
+                    catch (Exception rollbackEx)
+                    {
+                        _logger?.LogWarning(rollbackEx, "Ошибка отката частично перемещённых модов обратно в хранилище.");
+                    }
+                }
+
+                await _modSyncEngine.RefreshStorageStateAsync(_availableMods, storagePath, CancellationToken.None);
+                await _modSyncEngine.RefreshInstalledStateAsync(_availableMods, modsPath, CancellationToken.None);
+                UpdateCounts();
+                RefreshBanner(modsPath, storagePath);
+
+                ToastRequested?.Invoke(result.Error ?? "Ошибка перемещения модов в ~mods", true);
+                StatusChanged?.Invoke("Ошибка подготовки ~mods", false);
+                return false;
+            }
+
+            await _modSyncEngine.RefreshStorageStateAsync(_availableMods, storagePath, ct);
+            await _modSyncEngine.RefreshInstalledStateAsync(_availableMods, modsPath, ct);
+            UpdateCounts();
+            return true;
+        }
+        catch (Exception ex)
+        {
+            _logger?.LogError(ex, "Ошибка перемещения модов из хранилища в ~mods.");
+            ToastRequested?.Invoke($"Ошибка подготовки модов: {ex.Message}", true);
+            return false;
+        }
+        finally
+        {
+            RunOnUi(() =>
+            {
+                IsDownloading = false;
+                DownloadCurrentFile = string.Empty;
+                DownloadStageText = string.Empty;
+                DownloadBytesSummary = string.Empty;
+            });
+        }
+    }
+
+    public async Task RecallModsFromGameAsync(ModsPath modsPath, ModStoragePath storagePath, CancellationToken ct = default)
+    {
+        if (storagePath.IsEmpty || modsPath.IsEmpty) return;
+
+        bool hasPendingRecall = _modSyncEngine.HasModsToMigrateFromGame(_availableMods, modsPath);
+        if (hasPendingRecall)
+        {
+            RunOnUi(() => IsDownloading = true);
+        }
+
+        try
+        {
+            var recallProgress = hasPendingRecall
+                ? CreateProgressReporter("Возврат модов в хранилище", "Возврат модов")
+                : null;
+
+            var result = await _modSyncEngine.RecallModsToStorageAsync(_availableMods, storagePath, modsPath, recallProgress, ct);
+            await _modSyncEngine.RefreshStorageStateAsync(_availableMods, storagePath, ct);
+            await _modSyncEngine.RefreshInstalledStateAsync(_availableMods, modsPath, ct);
+            _obsoleteMods = await _modSyncEngine.FindObsoleteModsAsync(_availableMods, modsPath, ct);
+
+            UpdateCounts();
+            RefreshBanner(modsPath, storagePath);
+
+            if (result.IsFailure)
+            {
+                ToastRequested?.Invoke($"Не удалось вернуть моды в хранилище: {result.Error}", true);
+                StatusChanged?.Invoke("Не все моды возвращены в хранилище", false);
+            }
+            else if (result.Value.movedBack > 0)
+            {
+                ToastRequested?.Invoke($"Моды возвращены в хранилище ({RussianTextFormatter.ModsCount(result.Value.movedBack)})", false);
+                _logger?.LogInformation("После закрытия SCUM возвращено в хранилище: {Moved}, очищено из ~mods: {Cleaned}.",
+                    result.Value.movedBack, result.Value.cleaned);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception ex)
+        {
+            _logger?.LogWarning(ex, "Не удалось полностью вернуть моды из ~mods в хранилище.");
+            ToastRequested?.Invoke("Не удалось полностью вернуть моды в хранилище", true);
+        }
+        finally
+        {
+            if (hasPendingRecall)
+            {
+                RunOnUi(() =>
+                {
+                    IsDownloading = false;
+                    DownloadCurrentFile = string.Empty;
+                    DownloadStageText = string.Empty;
+                    DownloadBytesSummary = string.Empty;
+                });
+            }
+        }
+    }
+
+    public async Task DeleteAllModsAsync(ModsPath modsPath, ModStoragePath storagePath)
     {
         if (IsDownloading || IsLoadingCatalog) return;
 
@@ -291,49 +495,75 @@ public sealed partial class ModSyncViewModel : ViewModelBase
             return;
         }
 
+        if (storagePath.IsEmpty)
+        {
+            ToastRequested?.Invoke("Хранилище модов недоступно", true);
+            return;
+        }
+
         bool confirmed = ConfirmationRequested?.Invoke(
-            "Вы действительно хотите удалить все файлы из папки ~mods?\n\nЭто действие полностью очистит каталог модификаций.",
+            "Вы действительно хотите удалить все скачанные моды из хранилища модов?\n\nПапка ~mods затронута не будет.",
             "Подтверждение удаления") ?? true;
 
         if (!confirmed) return;
 
         try
         {
-            int removed = _modSyncEngine.DeleteAllMods(modsPath);
-            foreach (var mod in _availableMods) mod.IsInstalled = false;
-            await _modSyncEngine.RefreshInstalledStateAsync(_availableMods, modsPath);
-            _obsoleteMods = [];
+            int removedStorage = _modSyncEngine.DeleteAllStorageMods(storagePath);
+
+            await _modSyncEngine.RefreshStorageStateAsync(_availableMods, storagePath);
+            if (!modsPath.IsEmpty)
+            {
+                await _modSyncEngine.RefreshInstalledStateAsync(_availableMods, modsPath);
+                _obsoleteMods = await _modSyncEngine.FindObsoleteModsAsync(_availableMods, modsPath);
+            }
+            else
+            {
+                foreach (var mod in _availableMods) mod.IsInstalled = false;
+                _obsoleteMods = [];
+            }
 
             UpdateCounts();
-            RefreshBanner(modsPath);
+            RefreshBanner(modsPath, storagePath);
 
-            ToastRequested?.Invoke($"Удалено файлов: {removed}", false);
-            StatusChanged?.Invoke($"Удалено файлов: {removed}", true);
+            string summary = removedStorage > 0
+                ? $"Удалено из хранилища: {RussianTextFormatter.FilesCount(removedStorage)}"
+                : "Хранилище модов уже пусто";
+            ToastRequested?.Invoke(summary, false);
+            StatusChanged?.Invoke(summary, true);
         }
         catch (Exception ex)
         {
-            _logger?.LogError(ex, "Ошибка удаления всех модов в '{ModsPath}'.", modsPath.Value);
+            _logger?.LogError(ex, "Ошибка удаления модов из хранилища.");
             ToastRequested?.Invoke($"Ошибка удаления: {ex.Message}", true);
         }
     }
+
+    private Progress<SyncProgressReport> CreateProgressReporter(string defaultStage, string statusPrefix) =>
+        new(report =>
+        {
+            RunOnUi(() =>
+            {
+                DownloadProgressPercent = report.Percent;
+                DownloadCurrentFile = string.IsNullOrWhiteSpace(report.CurrentFile)
+                    ? defaultStage
+                    : report.CurrentFile;
+                DownloadStageText = string.IsNullOrWhiteSpace(report.StatusText)
+                    ? defaultStage
+                    : report.StatusText;
+                DownloadBytesSummary = report.TotalBytes > 0
+                    ? $"{RussianTextFormatter.FormatBytes(report.DownloadedBytes)} / {RussianTextFormatter.FormatBytes(report.TotalBytes)}"
+                    : string.Empty;
+                DownloadProgressLabel = report.TotalBytes > 0
+                    ? $"{DownloadCurrentFile} — {DownloadBytesSummary}"
+                    : DownloadStageText;
+                StatusChanged?.Invoke($"{statusPrefix}: {report.Percent}%", true);
+            });
+        });
 
     [RelayCommand]
     public void DismissBanner()
     {
         IsSyncBannerVisible = false;
-    }
-
-    private static string FormatBytes(long bytes)
-    {
-        if (bytes <= 0) return "0 B";
-        string[] units = ["B", "KB", "MB", "GB"];
-        double size = bytes;
-        int i = 0;
-        while (size >= 1024 && i < units.Length - 1)
-        {
-            size /= 1024;
-            i++;
-        }
-        return $"{size:0.##} {units[i]}";
     }
 }

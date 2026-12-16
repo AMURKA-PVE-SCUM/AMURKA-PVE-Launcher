@@ -3,13 +3,52 @@
 
     <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter"/>
 
-    <!-- Vector Icon Geometries -->
-    <StreamGeometry x:Key="IconWinMinimizeGeometry">M0 5h10</StreamGeometry>
-    <StreamGeometry x:Key="IconWinCloseGeometry">M0.5 0.5l9 9 M9.5 0.5l-9 9</StreamGeometry>
-    <StreamGeometry x:Key="IconFolderOpenGeometry">M2 6a2 2 0 0 1 2-2h5l2 2h9a2 2 0 0 1 2 2v1H2V6zm0 5h20l-2 9H4l-2-9z</StreamGeometry>
-    <StreamGeometry x:Key="IconPlayGeometry">M5 4.5V19.5C5 20.27 5.84 20.75 6.5 20.35L18.5 12.85C19.17 12.45 19.17 11.55 18.5 11.15L6.5 3.65C5.84 3.25 5 3.73 5 4.5Z</StreamGeometry>
+    <!-- Vector Icon Geometries (Normalized 24x24 & 10x10 Proportions) -->
+    <StreamGeometry x:Key="IconWinMinimizeGeometry">M1 5H9</StreamGeometry>
+    <StreamGeometry x:Key="IconWinCloseGeometry">M1.2 1.2L8.8 8.8 M8.8 1.2L1.2 8.8</StreamGeometry>
+    <StreamGeometry x:Key="IconFolderOpenGeometry">M3 6a2 2 0 0 1 2-2h4.2a2 2 0 0 1 1.4.59L12 6h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6z</StreamGeometry>
+    <StreamGeometry x:Key="IconPlayGeometry">M6 4.75L19.25 12L6 19.25V4.75Z</StreamGeometry>
     <StreamGeometry x:Key="IconCheckGeometry">M20 6L9 17l-5-5</StreamGeometry>
-    <StreamGeometry x:Key="IconSparklesGeometry">M12 2l2.4 5.6L20 10l-5.6 2.4L12 18l-2.4-5.6L4 10l5.6-2.4z M19 16l1.2 2.8L23 20l-2.8 1.2L19 24l-1.2-2.8L15 20l2.8-1.2z</StreamGeometry>
+    <StreamGeometry x:Key="IconSparklesGeometry">M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15z</StreamGeometry>
+
+    <!-- Installer Path TextBox Style (Single-Padding Flush-Left) -->
+    <Style x:Key="InstallerTextBoxStyle" TargetType="TextBox">
+        <Setter Property="Height" Value="38"/>
+        <Setter Property="Background" Value="#6605080E"/>
+        <Setter Property="Foreground" Value="#F1F5F9"/>
+        <Setter Property="CaretBrush" Value="{StaticResource AccentBrush}"/>
+        <Setter Property="SelectionBrush" Value="{StaticResource AccentBrush}"/>
+        <Setter Property="BorderBrush" Value="#2CFFFFFF"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="Padding" Value="12,0"/>
+        <Setter Property="HorizontalContentAlignment" Value="Left"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="FontSize" Value="11.5"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="TextBox">
+                    <Border x:Name="border" Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="8">
+                        <ScrollViewer x:Name="PART_ContentHost"
+                                      Focusable="False"
+                                      HorizontalScrollBarVisibility="Hidden"
+                                      VerticalScrollBarVisibility="Hidden"
+                                      VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="border" Property="BorderBrush" Value="#48FFFFFF"/>
+                        </Trigger>
+                        <Trigger Property="IsFocused" Value="True">
+                            <Setter TargetName="border" Property="BorderBrush" Value="{StaticResource AccentBrush}"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
 
     <!-- TitleBar Buttons -->
     <Style x:Key="TitleBarBtnStyle" TargetType="Button">
@@ -69,24 +108,34 @@
 
     <!-- Custom CheckBox Style -->
     <Style x:Key="CyberCheckBoxStyle" TargetType="CheckBox">
-        <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}"/>
+        <Setter Property="Foreground" Value="#CBD5E1"/>
         <Setter Property="FontSize" Value="12"/>
+        <Setter Property="FontWeight" Value="Medium"/>
         <Setter Property="Cursor" Value="Hand"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="CheckBox">
-                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <Border x:Name="box" Width="18" Height="18" Background="#20FFFFFF" BorderBrush="#35FFFFFF" BorderThickness="1" CornerRadius="4" Margin="0,0,8,0">
-                            <Path x:Name="check" Data="{StaticResource IconCheckGeometry}" Stroke="{StaticResource AccentBrush}" StrokeThickness="2" Stretch="Uniform" Width="10" Height="10" Visibility="Collapsed"/>
+                    <Grid VerticalAlignment="Center">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="10"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Border x:Name="box" Grid.Column="0" Width="18" Height="18" Background="#24FFFFFF" BorderBrush="#40FFFFFF" BorderThickness="1" CornerRadius="5">
+                            <Viewbox x:Name="check" Width="11" Height="11" Visibility="Collapsed">
+                                <Canvas Width="24" Height="24">
+                                    <Path Data="{StaticResource IconCheckGeometry}" Stroke="{StaticResource AccentBrush}" StrokeThickness="2.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+                                </Canvas>
+                            </Viewbox>
                         </Border>
-                        <ContentPresenter VerticalAlignment="Center"/>
-                    </StackPanel>
+                        <ContentPresenter Grid.Column="2" VerticalAlignment="Center"/>
+                    </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsChecked" Value="True">
                             <Setter TargetName="box" Property="Background" Value="{StaticResource AccentDimBrush}"/>
                             <Setter TargetName="box" Property="BorderBrush" Value="{StaticResource AccentBrush}"/>
                             <Setter TargetName="check" Property="Visibility" Value="Visible"/>
-                            <Setter Property="Foreground" Value="#FFFFFF"/>
+                            <Setter Property="Foreground" Value="#F8FAFC"/>
                         </Trigger>
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="box" Property="BorderBrush" Value="{StaticResource AccentBrush}"/>

@@ -10,6 +10,7 @@ public static class AppConstants
     public const string ScumSteamAppId = "513710";
     public const string DiscordClientId = "1481533187732668476";
     public const string AppName = "AMURKA PVE Launcher";
+    public const string ToastAppUserModelId = "AMURKA.PVE.Launcher";
 
     public static string Version { get; } = ResolveEntryVersion();
 
@@ -18,6 +19,6 @@ public static class AppConstants
         var assembly = Assembly.GetEntryAssembly() ?? Assembly.GetExecutingAssembly();
         return assembly.GetName().Version is { } v
             ? $"{v.Major}.{v.Minor}.{v.Build}"
-            : "3.1.1";
+            : "3.2.0";
     }
 }

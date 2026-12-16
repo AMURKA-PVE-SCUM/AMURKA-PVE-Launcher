@@ -41,6 +41,7 @@ public sealed partial class SettingsViewModel : ViewModelBase
 
     public GamePath CurrentGamePath => GamePath.From(GamePathText);
     public ModsPath CurrentModsPath => ModsPath.From(ModsPathText);
+    public ModStoragePath CurrentModStoragePath { get; private set; }
 
     public void InitializeFromConfig()
     {
@@ -49,8 +50,18 @@ public sealed partial class SettingsViewModel : ViewModelBase
         ModsPath mp = ModsPath.From(_config.ModsPath);
 
         bool changed = _scumDetectionService.ResolveAndEnsurePaths(ref gp, ref mp);
+
+        // По умолчанию modstorage всегда в локальной папке лаунчера
+        ModStoragePath sp = ModStoragePath.ResolveDefaultForLauncher();
+        sp.EnsureCreated();
+        if (!string.Equals(_config.ModStoragePath, sp.Value, StringComparison.OrdinalIgnoreCase))
+        {
+            changed = true;
+        }
+
         GamePathText = gp.Value;
         ModsPathText = mp.Value;
+        CurrentModStoragePath = sp;
 
         UpdateGameStatus();
 
@@ -173,6 +184,7 @@ public sealed partial class SettingsViewModel : ViewModelBase
     {
         _config.GamePath = GamePathText;
         _config.ModsPath = ModsPathText;
+        _config.ModStoragePath = CurrentModStoragePath.Value;
         _configRepository.SaveConfig(_config);
     }
 }

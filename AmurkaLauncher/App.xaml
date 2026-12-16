@@ -37,9 +37,9 @@
         <SolidColorBrush x:Key="DangerDimBrush" Color="#26FF4757" po:Freeze="True"/>
         <SolidColorBrush x:Key="DiscordBrush" Color="{StaticResource DiscordColor}" po:Freeze="True"/>
         <SolidColorBrush x:Key="YellowBrush" Color="{StaticResource YellowColor}" po:Freeze="True"/>
-        <SolidColorBrush x:Key="TextPrimaryBrush" Color="#FFFFFF" po:Freeze="True"/>
-        <SolidColorBrush x:Key="TextSecondaryBrush" Color="#80FFFFFF" po:Freeze="True"/>
-        <SolidColorBrush x:Key="TextTertiaryBrush" Color="#50FFFFFF" po:Freeze="True"/>
+        <SolidColorBrush x:Key="TextPrimaryBrush" Color="#F8FAFC" po:Freeze="True"/>
+        <SolidColorBrush x:Key="TextSecondaryBrush" Color="#CBD5E1" po:Freeze="True"/>
+        <SolidColorBrush x:Key="TextTertiaryBrush" Color="#94A3B8" po:Freeze="True"/>
 
         <LinearGradientBrush x:Key="AccentGradientBrush" StartPoint="0,0" EndPoint="1,1" po:Freeze="True">
             <GradientStop Color="#00FF88" Offset="0"/>
@@ -51,25 +51,25 @@
             <GradientStop Color="#8B7CF7" Offset="1"/>
         </LinearGradientBrush>
 
-        <!-- Vector Icon Geometries (Lucide Icons) -->
-        <StreamGeometry x:Key="IconPlayGeometry">M5 4.5V19.5C5 20.27 5.84 20.75 6.5 20.35L18.5 12.85C19.17 12.45 19.17 11.55 18.5 11.15L6.5 3.65C5.84 3.25 5 3.73 5 4.5Z</StreamGeometry>
-        <StreamGeometry x:Key="IconRefreshGeometry">M21 2v6h-6M3 12a9 9 0 0 1 15-6.7L21 8M3 22v-6h6M21 12a9 9 0 0 1-15 6.7L3 16</StreamGeometry>
+        <!-- Vector Icon Geometries (Normalized 24x24 Lucide Proportions) -->
+        <StreamGeometry x:Key="IconPlayGeometry">M6 4.75L19.25 12L6 19.25V4.75Z</StreamGeometry>
+        <StreamGeometry x:Key="IconRefreshGeometry">M20 4v5h-5 M4 20v-5h5 M20 9a8 8 0 0 0-13.66-3.66L4 7.7 M4 15a8 8 0 0 0 13.66 3.66L20 16.3</StreamGeometry>
         <StreamGeometry x:Key="IconDownloadGeometry">M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4 M7 10l5 5 5-5 M12 15V3</StreamGeometry>
-        <StreamGeometry x:Key="IconTrashGeometry">M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M10 11v6M14 11v6</StreamGeometry>
-        <StreamGeometry x:Key="IconCopyGeometry">M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2 M9 2h6a1 1 0 0 1 1 1v2a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1z</StreamGeometry>
-        <StreamGeometry x:Key="IconFolderOpenGeometry">M2 6a2 2 0 0 1 2-2h5l2 2h9a2 2 0 0 1 2 2v1H2V6zm0 5h20l-2 9H4l-2-9z</StreamGeometry>
-        <StreamGeometry x:Key="IconFlameGeometry">M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 0 0 2.5 3.5z</StreamGeometry>
-        <StreamGeometry x:Key="IconShoppingBagGeometry">M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z M3 6h18 M16 10a4 4 0 0 1-8 0</StreamGeometry>
-        <StreamGeometry x:Key="IconGlobeGeometry">M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm0 0c2.5 2.7 4 6.2 4 10s-1.5 7.3-4 10c-2.5-2.7-4-6.2-4-10s1.5-7.3 4-10z M2 12h20</StreamGeometry>
-        <StreamGeometry x:Key="IconMessagesGeometry">M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z</StreamGeometry>
-        <StreamGeometry x:Key="IconSparklesGeometry">M12 2l2.4 5.6L20 10l-5.6 2.4L12 18l-2.4-5.6L4 10l5.6-2.4z M19 16l1.2 2.8L23 20l-2.8 1.2L19 24l-1.2-2.8L15 20l2.8-1.2z</StreamGeometry>
+        <StreamGeometry x:Key="IconTrashGeometry">M3 6h18 M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2 M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6 M10 11v6 M14 11v6</StreamGeometry>
+        <StreamGeometry x:Key="IconCopyGeometry">M9 9h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V11a2 2 0 0 1 2-2z M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1</StreamGeometry>
+        <StreamGeometry x:Key="IconFolderOpenGeometry">M3 6a2 2 0 0 1 2-2h4.2a2 2 0 0 1 1.4.59L12 6h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6z</StreamGeometry>
+        <StreamGeometry x:Key="IconFlameGeometry">M12 2c.7 3 2.5 5 4.2 6.8C17.8 10.5 19 12.2 19 14.5a7 7 0 1 1-14 0c0-2 1-3.8 2.4-5.2.5 1.3 1.4 2.2 2.4 2.5C9.2 9.2 10 5.5 12 2z</StreamGeometry>
+        <StreamGeometry x:Key="IconShoppingBagGeometry">M6 7h12l1 13H5L6 7z M9 7V5a3 3 0 0 1 6 0v2</StreamGeometry>
+        <StreamGeometry x:Key="IconGlobeGeometry">M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2z M2.5 12h19 M12 2c2.8 2.9 4.2 6.3 4.2 10s-1.4 7.1-4.2 10c-2.8-2.9-4.2-6.3-4.2-10S9.2 4.9 12 2z</StreamGeometry>
+        <StreamGeometry x:Key="IconMessagesGeometry">M4 5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H8l-4 4V5z</StreamGeometry>
+        <StreamGeometry x:Key="IconSparklesGeometry">M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15z</StreamGeometry>
         <StreamGeometry x:Key="IconServerGeometry">M2 4a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2z M2 14a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2z M6 6h.01 M6 16h.01</StreamGeometry>
 
-        <!-- Window TitleBar Control Buttons (Lucide / Tailwind Styled) -->
-        <StreamGeometry x:Key="IconWinMinimizeGeometry">M0 5h10</StreamGeometry>
-        <StreamGeometry x:Key="IconWinMaximizeGeometry">M0.5 0.5h9v9h-9z</StreamGeometry>
-        <StreamGeometry x:Key="IconWinRestoreGeometry">M2.5 0.5h7v7h-2 M0.5 2.5h7v7h-7z</StreamGeometry>
-        <StreamGeometry x:Key="IconWinCloseGeometry">M0.5 0.5l9 9 M9.5 0.5l-9 9</StreamGeometry>
+        <!-- Window TitleBar Control Icons (Crisp 10x10 Pixel-Aligned) -->
+        <StreamGeometry x:Key="IconWinMinimizeGeometry">M1 5H9</StreamGeometry>
+        <StreamGeometry x:Key="IconWinMaximizeGeometry">M1 1H9V9H1Z</StreamGeometry>
+        <StreamGeometry x:Key="IconWinRestoreGeometry">M3 1H9V7H7 M1 3H7V9H1Z</StreamGeometry>
+        <StreamGeometry x:Key="IconWinCloseGeometry">M1.2 1.2L8.8 8.8 M8.8 1.2L1.2 8.8</StreamGeometry>
 
         <!-- TitleBar Buttons (Tailwind Dark Cyberpunk) -->
         <Style x:Key="TitleBarBtnStyle" TargetType="Button">
@@ -135,14 +135,19 @@
             </Setter>
         </Style>
 
-        <!-- Text Box Style -->
+        <!-- Text Box Style (Clean Single-Padding Flush-Left Path Input) -->
         <Style x:Key="CustomTextBoxStyle" TargetType="TextBox">
-            <Setter Property="Background" Value="#44000000"/>
-            <Setter Property="Foreground" Value="#FFFFFF"/>
-            <Setter Property="BorderBrush" Value="{StaticResource CardBorderBrush}"/>
+            <Setter Property="Height" Value="36"/>
+            <Setter Property="Background" Value="#6605080E"/>
+            <Setter Property="Foreground" Value="#F1F5F9"/>
+            <Setter Property="CaretBrush" Value="{StaticResource AccentBrush}"/>
+            <Setter Property="SelectionBrush" Value="{StaticResource AccentBrush}"/>
+            <Setter Property="BorderBrush" Value="#2AFFFFFF"/>
             <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="Padding" Value="8,6"/>
-            <Setter Property="FontSize" Value="11.5"/>
+            <Setter Property="Padding" Value="10,0"/>
+            <Setter Property="HorizontalContentAlignment" Value="Left"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="FontSize" Value="11"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="TextBox">
@@ -150,9 +155,16 @@
                                 BorderBrush="{TemplateBinding BorderBrush}"
                                 BorderThickness="{TemplateBinding BorderThickness}"
                                 CornerRadius="8">
-                            <ScrollViewer x:Name="PART_ContentHost" VerticalAlignment="Center"/>
+                            <ScrollViewer x:Name="PART_ContentHost"
+                                          Focusable="False"
+                                          HorizontalScrollBarVisibility="Hidden"
+                                          VerticalScrollBarVisibility="Hidden"
+                                          VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
                         </Border>
                         <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="border" Property="BorderBrush" Value="#48FFFFFF"/>
+                            </Trigger>
                             <Trigger Property="IsFocused" Value="True">
                                 <Setter TargetName="border" Property="BorderBrush" Value="{StaticResource AccentBrush}"/>
                             </Trigger>
@@ -181,25 +193,31 @@
             </Setter>
         </Style>
 
-        <!-- Link Button Style -->
+        <!-- Link Button Style (Enterprise Interactive Tile) -->
         <Style x:Key="LinkBtnStyle" TargetType="Button">
-            <Setter Property="Padding" Value="12,10"/>
+            <Setter Property="MinHeight" Value="40"/>
+            <Setter Property="Padding" Value="12,8"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontSize" Value="11.5"/>
             <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
                         <Border x:Name="border" Background="{TemplateBinding Background}"
                                 BorderBrush="{TemplateBinding BorderBrush}"
                                 BorderThickness="{TemplateBinding BorderThickness}"
+                                Padding="{TemplateBinding Padding}"
                                 CornerRadius="8">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="border" Property="Opacity" Value="0.85"/>
+                                <Setter TargetName="border" Property="BorderBrush" Value="#55FFFFFF"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="border" Property="Opacity" Value="0.88"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>

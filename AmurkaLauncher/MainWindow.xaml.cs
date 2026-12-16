@@ -1,5 +1,7 @@
 using System.ComponentModel;
+using System.Runtime.InteropServices;
 using System.Windows;
+using System.Windows.Interop;
 using System.Windows.Input;
 using System.Windows.Media;
 using Amurka.Shared.Platform;
@@ -26,6 +28,8 @@ public partial class MainWindow : Window
         ViewModel.ConfirmationRequested += OnConfirmationRequested;
         ViewModel.MessageDialogRequested += OnMessageDialogRequested;
         ViewModel.GameLaunchedSuccessfully += OnGameLaunchedSuccessfully;
+        ViewModel.UpdatePromptRequested += OnUpdatePromptRequested;
+        ViewModel.BringLauncherToFrontRequested += OnBringLauncherToFrontRequested;
 
         Loaded += MainWindow_Loaded;
         Deactivated += OnWindowDeactivated;
@@ -59,7 +63,48 @@ public partial class MainWindow : Window
     private void OnGameLaunchedSuccessfully() =>
         _trayManager.MinimizeToTray(showBalloon: true);
 
+    private void OnUpdatePromptRequested(string _) =>
+        BringToForegroundAndFlash(flashIfInactive: true);
+
+    private void OnBringLauncherToFrontRequested() =>
+        BringToForegroundAndFlash(flashIfInactive: false);
+
     public void RestoreFromTray() => _trayManager.RestoreFromTray();
+
+    private void BringToForegroundAndFlash(bool flashIfInactive)
+    {
+        _trayManager.RestoreFromTray();
+        if (WindowState == WindowState.Minimized)
+        {
+            WindowState = WindowState.Normal;
+        }
+        Show();
+        Activate();
+
+        if (flashIfInactive && !IsActive)
+        {
+            try
+            {
+                var hwnd = new WindowInteropHelper(this).Handle;
+                if (hwnd != IntPtr.Zero)
+                {
+                    var info = new FLASHWINFO
+                    {
+                        cbSize = (uint)Marshal.SizeOf<FLASHWINFO>(),
+                        hwnd = hwnd,
+                        dwFlags = FlashwAll | FlashwTimerNoFg,
+                        uCount = 4,
+                        dwTimeout = 0
+                    };
+                    _ = FlashWindowEx(ref info);
+                }
+            }
+            catch
+            {
+                // Необязательная подсветка иконки на панели задач
+            }
+        }
+    }
 
     private void GamePathInput_LostFocus(object sender, RoutedEventArgs e) =>
         ViewModel.Settings.OnGamePathInputLostFocus();
@@ -121,7 +166,7 @@ public partial class MainWindow : Window
         if (ViewModel.ModSync.IsDownloading || ViewModel.UpdateModal.IsDownloadingUpdate)
         {
             bool? confirm = AmurkaMessageBox.Show(
-                "Сейчас выполняется загрузка файлов.\n\nВы уверены, что хотите прервать процесс и закрыть лаунчер?",
+                "Сейчас выполняется загрузка или перенос файлов.\n\nВы уверены, что хотите прервать процесс и закрыть лаунчер?",
                 "Подтверждение выхода",
                 AmurkaDialogButtons.YesNo,
                 AmurkaDialogIcon.Warning,
@@ -142,6 +187,8 @@ public partial class MainWindow : Window
         ViewModel.ConfirmationRequested -= OnConfirmationRequested;
         ViewModel.MessageDialogRequested -= OnMessageDialogRequested;
         ViewModel.GameLaunchedSuccessfully -= OnGameLaunchedSuccessfully;
+        ViewModel.UpdatePromptRequested -= OnUpdatePromptRequested;
+        ViewModel.BringLauncherToFrontRequested -= OnBringLauncherToFrontRequested;
 
         ViewModel.Cleanup();
         _trayManager.Dispose();
@@ -149,4 +196,21 @@ public partial class MainWindow : Window
         base.OnClosing(e);
         Application.Current?.Shutdown();
     }
+
+    private const uint FlashwAll = 3;
+    private const uint FlashwTimerNoFg = 12;
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct FLASHWINFO
+    {
+        public uint cbSize;
+        public IntPtr hwnd;
+        public uint dwFlags;
+        public uint uCount;
+        public uint dwTimeout;
+    }
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool FlashWindowEx(ref FLASHWINFO pwfi);
 }
