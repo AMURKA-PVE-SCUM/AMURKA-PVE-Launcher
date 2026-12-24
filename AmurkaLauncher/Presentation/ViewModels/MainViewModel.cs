@@ -22,6 +22,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
     private readonly IGameLauncherService _gameLauncherService;
     private readonly IClientMaintenanceService _maintenanceService;
     private readonly IDiscordRpcService _discordRpcService;
+    private readonly ILolkaRpcService _lolkaRpcService;
     private readonly IVerificationService _verificationService;
     private readonly IUpdateService _updateService;
     private readonly IProcessSupervisor _processSupervisor;
@@ -89,6 +90,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
         IGameLauncherService gameLauncherService,
         IClientMaintenanceService maintenanceService,
         IDiscordRpcService discordRpcService,
+        ILolkaRpcService lolkaRpcService,
         IVerificationService verificationService,
         IUpdateService updateService,
         IProcessSupervisor processSupervisor,
@@ -104,6 +106,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
         _gameLauncherService = gameLauncherService;
         _maintenanceService = maintenanceService;
         _discordRpcService = discordRpcService;
+        _lolkaRpcService = lolkaRpcService;
         _verificationService = verificationService;
         _updateService = updateService;
         _processSupervisor = processSupervisor;
@@ -138,13 +141,18 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
         _modsWatchTimer.Tick += async (_, _) => await PeriodicCheckModsCatalogAsync();
 
         _verificationTimer.Interval = TimeSpan.FromMinutes(2);
-        _verificationTimer.Tick += async (_, _) => await PingVerificationAsync();
+        _verificationTimer.Tick += async (_, _) =>
+        {
+            _ = Task.Run(() => _lolkaRpcService.RefreshConnectionIfNeeded());
+            await PingVerificationAsync();
+        };
     }
 
     public async Task InitializeAsync()
     {
-        // Неблокирующая фоновая инициализация Discord RPC
+        // Неблокирующая фоновая инициализация Discord и Lolka X RPC
         _ = Task.Run(() => _discordRpcService.Initialize());
+        _ = Task.Run(() => _lolkaRpcService.Initialize());
 
         // Параллельная загрузка списка модов и проверка обновлений для максимальной скорости старта
         await Task.WhenAll(
@@ -307,6 +315,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
                 StatusText = "SCUM запущен · моды активны";
                 IsStatusOk = true;
                 ShowToast("SCUM запущен!");
+                _ = Task.Run(() => _lolkaRpcService.UpdatePresence(isInGame: true, LaunchMode.ToKey().ToUpperInvariant()));
                 GameLaunchedSuccessfully?.Invoke();
                 StartGameExitWatcher();
 
@@ -611,6 +620,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
             await Task.Delay(2000, ct);
 
             await ModSync.RecallModsFromGameAsync(Settings.CurrentModsPath, Settings.CurrentModStoragePath, ct);
+            _ = Task.Run(() => _lolkaRpcService.UpdatePresence(isInGame: false), ct);
             MemoryOptimizer.TrimWorkingSet();
 
             if (_hasDeferredUpdatePrompt)
@@ -698,6 +708,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
         _verificationTimer.Stop();
         _toastTimer.Stop();
         _discordRpcService.Dispose();
+        _lolkaRpcService.Dispose();
     }
 
     public void Dispose() => Cleanup();

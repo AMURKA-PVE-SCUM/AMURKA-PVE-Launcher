@@ -9,7 +9,7 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <AssemblyName>AMURKA PVE Launcher</AssemblyName>
     <RootNamespace>AmurkaLauncher</RootNamespace>
-    <Version>3.2.0</Version>
+    <Version>3.3.0</Version>
     <Authors>DOMO</Authors>
     <Company>AMURKA PVE</Company>
     <Product>AMURKA PVE Launcher</Product>
@@ -21,6 +21,10 @@
   <ItemGroup>
     <Resource Include="Resources\icon.ico" />
     <Resource Include="Resources\icon.png" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="ModSync.Tests" />
   </ItemGroup>
 
   <ItemGroup>

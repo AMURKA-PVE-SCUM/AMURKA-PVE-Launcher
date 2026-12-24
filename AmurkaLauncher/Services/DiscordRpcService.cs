@@ -30,7 +30,7 @@ public sealed class DiscordRpcService(
             _client.Initialize();
             _client.SetPresence(new RichPresence
             {
-                Details = "AMURKA PVE",
+                Details = "AMURKA PVE MOD",
                 State = AppConstants.ServerAddress,
                 Timestamps = new Timestamps(_timeProvider.GetUtcNow().UtcDateTime),
                 Assets = new Assets

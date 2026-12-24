@@ -260,6 +260,7 @@ public partial class App : Application
         services.AddSingleton<IScumDetectionService, ScumDetectionService>();
         services.AddSingleton<IConfigRepository, ConfigService>();
         services.AddSingleton<IDiscordRpcService, DiscordRpcService>();
+        services.AddSingleton<ILolkaRpcService, LolkaRpcService>();
         services.AddSingleton<IVerificationService, LauncherVerificationService>();
         services.AddLogging(builder =>
         {
